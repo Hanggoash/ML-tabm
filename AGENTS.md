@@ -143,3 +143,107 @@ ML-tabm/
 ## 7. 最终汇总
 
 截止前，各成员确认自己分支上的 `results/<X>/` 已完整、`LOG.md` 已更新并已推送。组长再按 A→E 的顺序把各分支合入 `main`。由于每人只写自己的文件夹，合并时一般不会冲突。若公共代码出现冲突，由组长与相关成员一起解决。
+
+## 8. 本分支任务：A（第一部分：Baseline 复现）
+
+> 本节只存在于分支 `A`。最终合入 `main` 时，各分支的第 8 节会在 AGENTS.md 末尾发生冲突，保留全部内容即可。
+
+**研究问题：** 用作者公开的调好的超参数，能否复现论文的主对比结果？即在深度模型中 TabM 最好、平均排名优于 GBDT，以及 TabM 相对 MLP 平均提升约 2.15%。
+
+**总体原则：**
+- 全部模型调参需要约 933 A100-h，远超预算，所以**不重新调参**。直接用官方调好的超参数（`paper/exp/<模型>/.../0-evaluation/0.toml`）重跑 15 个种子。
+- 另在 3 个小数据集上从头调一次参，验证调参流程本身可以复现。
+- **数据集范围：** 46 个数据集中去掉 3 个最大的（`microsoft`、`covtype2`、`weather`），剩 43 个。
+- **数据集与划分：** 来自 Grinsztajn 基准的数据集（官方目录 `why/`）有多个随机划分，每个划分是一个单独的目录，例如 `classif-num-medium-0-wine` 到 `classif-num-medium-4-wine`。43 个数据集共约 83 个"数据集-划分"目录，统计时先在同一数据集的各个划分上取平均。
+
+### 实验清单（按优先级）
+
+| 编号 | 内容 | 对应论文图表 | 估算成本 |
+| :-: | :-- | :-- | :-: |
+| 0 | 搭环境、准备数据、写 TabReD 格式转换脚本 | — | 半天 |
+| 1 | **最先做**：在 B、C 共用的 9 个数据集上跑 MLP 和 TabM | B、C 的对照组 | 约 2 A100-h |
+| 2 | **第一档**：MLP、MLP†、TabM、TabM†mini，43 个数据集，各 15 个种子 + 5 模型集成 | 图 3（深度模型部分）、表 18–20、图 11、表 3、图 2 最右的 TabM†mini×5 | 约 31 A100-h |
+| 3 | **第二档**：XGBoost、LightGBM、CatBoost，用官方调好的配置，各 15 个种子 | 图 3 左栏的排名、图 9 临界差异图 | 主要占 CPU |
+| 4 | **第三档（选做）**：调参验证、训练效率、TabR / FT-T 子集、大数据集 | 附录 D.2 与表 6–10、图 4、图 10 | 见下文 |
+| 5 | 汇总分析与画图 | 图 3、图 9、图 11、表 3、表 18–20 | — |
+
+**0. 环境与数据**
+- 按第 5 节准备 `paper/data/`，然后跑通 `exp/debug/0.toml`。
+- TabReD 格式转换：
+  - 新版 `tabred` 下载工具的输出格式是 `x_num.npy`、`y.npy`、`splits/default/train.npy` 等；
+  - 而 `paper/tools/prepare_tabred.py` 期望的格式是 `X_*.npy`、`Y.npy`、`split-default/train_idx.npy`。
+  - 需要写一个转换脚本，放在 `paper/tools/`。写好并核对无误后告诉组长合入 `main`，其他人也要用。
+- 43 个数据集中有 7 个 TabReD 数据集，转换完成之前可以先跑其余数据集。
+
+**1. B、C 的对照组（第 1 天内完成并推送）**
+- 数据集：`churn`、`california`、`house`、`adult`、`diamond`、`otto`、`higgs-small`、`sberbank-housing`、`ecom-offers`。
+- 模型：`mlp`、`tabm`，用法同第 2 项。
+- 跑完立即提交 `report.json` 并推送，B、C 需要用。
+
+**2. 第一档：深度模型**
+- 四个模型对应的官方目录：
+
+  | 论文记号 | 官方目录 |
+  | :-- | :-- |
+  | MLP | `mlp` |
+  | MLP† | `mlp-piecewiselinear` |
+  | TabM | `tabm` |
+  | TabM†mini | `tabm-mini-piecewiselinear` |
+
+  注意：图 3 里用的是 MLP†（分段线性嵌入），不是 MLP-PLR（`mlp-periodic`）。
+
+- 每个"模型 × 数据集-划分"的做法（在 `paper/` 下运行）：
+
+  ```bash
+  mkdir -p exp/course/A/<模型>/<数据集路径>/0-evaluation
+  cp exp/<模型>/<数据集路径>/0-evaluation/0.toml exp/course/A/<模型>/<数据集路径>/0-evaluation/
+  python bin/evaluate.py exp/course/A/<模型>/<数据集路径>/0-evaluation --function bin.model.main   # 默认 15 个种子
+  python bin/ensemble.py exp/course/A/<模型>/<数据集路径>/0-evaluation                            # 生成 0-ensemble-5
+  ```
+
+  `<数据集路径>` 与官方目录一致，例如 `california`、`why/classif-num-medium-0-wine`、`tabred/sberbank-housing`。
+- 建议写一个批量脚本放在 `results/A/scripts/`，支持断点续跑：已有 `DONE` 文件的运行跳过。
+- 这些模型很小，一张 4090 可以同时跑 3–4 个进程，用 `CUDA_VISIBLE_DEVICES` 分配显卡。
+- 跑的顺序：先小数据集，后大数据集；先 MLP、TabM，后 MLP†、TabM†mini。
+
+**3. 第二档：GBDT**
+- 官方调好的配置在另外两个仓库，TabM 论文的 GBDT 结果直接引用了它们：
+  - 非 TabReD 数据集：[`yandex-research/tabular-dl-tabr`](https://github.com/yandex-research/tabular-dl-tabr) 的 `exp/{xgboost_,lightgbm_,catboost_}/`。
+    - 子目录为 `adult`、`california` 等 10 个主数据集，以及 `why/<数据集-划分>`。
+    - 主数据集下有 `2-evaluation`、`default2-evaluation` 等多组结果，用 `report.json` 与论文表 18–19 核对，确认哪一组对应论文数字。
+  - TabReD 数据集：[`yandex-research/tabred`](https://github.com/yandex-research/tabred) 的 `paper/exp/{xgboost_,lightgbm_,catboost_}/<数据集>/`。
+- 运行脚本用这两个仓库各自的 `bin/xgboost_.py` 等。环境、数据目录格式是否和本仓库一致，需要先核实。
+- 两个仓库克隆到 `paper/local/` 下（该目录已被忽略，不入库）。输出结果整理到 `paper/exp/course/A/<xgboost_|lightgbm_|catboost_>/...`，只提交 `report.json` 和配置。
+- GBDT 主要占 CPU，可以和第 2 项的 GPU 任务同时跑。CatBoost 也可以用 GPU 模式。
+
+**4. 第三档（时间允许再做）**
+- **调参验证（约 3 A100-h）：** 在 `california`、`adult`、`churn` 上，用官方 `0-tuning.toml` 从头调 `mlp` 和 `tabm`。命令为 `bin/tune.py ... --continue`，再用 `bin/evaluate.py` 评估。把调出的超参数和结果与官方对比。
+- **训练效率：** 训练时间直接从 `report.json` 的 `time` 读取（图 4 左、图 10 左）。推理吞吐需要自己写脚本测（图 4 右）。只比较同一型号显卡上的结果。
+- **TabR、FT-T 子集：** 用 `tabular-dl-tabr` 的官方配置，在 5–10 个中小数据集上跑。注意 FT-T 的配置只覆盖 `why/` 下的数据集。
+- **大数据集：** 第二张卡空闲时，在 `microsoft`、`covtype2`、`weather` 上跑 MLP 和 TabM，约 16 A100-h。
+
+**不做的部分**（报告中直接引用原文数字）：
+- 全部模型的完整调参；
+- 表 2 的大规模实验；
+- MNCA、T2G、SAINT、Excel 等基线。这些模型的数字从论文表 18–20 摘录，可以和我们自己跑的结果画在一起，但图注必须标明哪些是引用的；
+- MLP×k 和 TabM_packed 已划给 B。
+
+**5. 汇总分析**
+- 排名：按附录 D.3 的规则计算。均值减标准差仍优于对手才算胜出，排名是"分档"而不是严格名次。
+- 相对 MLP 的提升：与图 3 一致，按随机划分和领域划分分开统计。论文中分别是 37 个和 9 个（8 个 TabReD 加 microsoft）；我们去掉 covtype2、microsoft、weather 后，分别为 36 个和 7 个。
+- 与官方结果逐个数据集对比：官方的 `report.json` 就在 `paper/exp/<模型>/...` 下，可以直接读。差异超过 1 个标准差的数据集要单独列出来分析。
+- 分类数据集另用 ROC-AUC 统计一遍（图 11），`report.json` 里已有 `roc-auc`。
+- 参数量（表 3）：从 `report.json` 的 `n_parameters` 读取。
+
+### 交付物（`results/A/`）
+
+- `main_results.csv`：每行一个"模型 × 数据集-划分"，列为指标均值、标准差、5 模型集成的均值、训练时间、参数量。
+- `vs_official.csv`：我们的结果与官方结果逐个对比。
+- `ranks.csv`：各模型的平均排名。
+- `figures/`：
+  - 复现版图 3（排名、相对 MLP 的提升，可选做一版混合引用数字的图）；
+  - 我们与官方结果的散点对比图；
+  - 训练时间对比。
+- `LOG.md`：按第 3 节格式记录。
+- 报告写在 Overleaf 的 `sec/3_setup.tex`（共用的实验设置，与组长一起写）和 `sec/4_baselines.tex`，PPT 写在"Baseline 复现"一节。
+- 报告用的数字宏是 `\resAGainMLP`、`\resAWinCount`、`\resANumBaselines`，放在 `results.tex`。
