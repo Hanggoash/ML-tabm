@@ -117,7 +117,8 @@ ML-tabm/
 
 ## 5. 环境与数据
 
-- 环境：在 `paper/` 下使用 `pixi run -e cuda ...`，或使用 `paper/environment.yaml` 建 conda 环境。详见 [paper/README.md](paper/README.md)。
+- 环境：在 `paper/` 下使用 `pixi run -e cuda ...`，或使用 `paper/environment.yaml` 建 conda 环境，官方环境用的是 PyTorch 2.0.1。详见 [paper/README.md](paper/README.md)。
+  - 如果自己用 pip 装环境，必须装 **`torch<2.6`**。PyTorch 2.6 起 `torch.load` 默认 `weights_only=True`，官方代码训练结束加载检查点时会报 `UnpicklingError`。
 - 数据：数据集不入库。下载后放到 `paper/data/`，即每个数据集一个子目录，结构与官方 `data.tar` 解压后一致：
 
   ```bash
@@ -128,7 +129,32 @@ ML-tabm/
 
   如果本机已有解压好的数据，也可以直接建软链接：`ln -s <数据目录> paper/data`。
 
-- TabReD：8 个数据集需要 Kaggle 账号下载。新版 `tabred` 工具的输出格式与 `paper/tools/prepare_tabred.py` 期望的格式不同，需要经过转换。转换脚本会放在 `main` 上，届时在群里通知。
+- TabReD：共 8 个数据集，来自 Kaggle。有两种获取方式：
+  1. **推荐：向组长要转换好的数据**，直接放到 `paper/data/<数据集名>/`。这些数据来自 Kaggle 竞赛，只在组内私下传，不要上传到公开位置。
+  2. **自己下载并转换**：
+     - 先注册 Kaggle 账号，把 API token 放到 `~/.kaggle/`。
+     - 在 Kaggle 上接受相应竞赛的规则（closed 的竞赛在 Rules 页面或 Late Submission 入口接受）：
+
+       | 数据集 | 需要接受规则的竞赛 |
+       | :-- | :-- |
+       | `homesite-insurance` | homesite-quote-conversion |
+       | `ecom-offers` | acquire-valued-shoppers-challenge |
+       | `homecredit-default` | home-credit-credit-risk-model-stability |
+       | `sberbank-housing` | sberbank-russian-housing-market |
+
+       其余 4 个数据集不需要。
+     - 然后在 `paper/` 下运行：
+
+       ```bash
+       uvx --from tabred --with six tabred download sberbank-housing ecom-offers --output-path local/tabred   # 不写数据集名则下载全部
+       python tools/convert_tabred.py local/tabred data
+       ```
+
+  - 官方的 `tools/prepare_tabred.py` 只适用于旧版下载格式，新版请用 `tools/convert_tabred.py`。
+  - 这个转换脚本已核对过：
+    - 7 个数据集的样本数、特征数与论文表 5 一致；
+    - 在 `sberbank-housing`、`ecom-offers` 上训练 2 轮，结果已与官方 TabM 一致；
+    - `weather` 的训练集是 340,596 条，而论文为 106,764 条，脚本会给出警告。该数据集不在我们的计划内。
 - 随机种子、数据划分沿用官方设置；如需改动，在 LOG 中写明。
 
 ## 6. 代码修改原则
