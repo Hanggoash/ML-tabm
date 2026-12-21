@@ -143,3 +143,75 @@ ML-tabm/
 ## 7. 最终汇总
 
 截止前，各成员确认自己分支上的 `results/<X>/` 已完整、`LOG.md` 已更新并已推送。组长再按 A→E 的顺序把各分支合入 `main`。由于每人只写自己的文件夹，合并时一般不会冲突。若公共代码出现冲突，由组长与相关成员一起解决。
+
+## 8. 本分支任务：C（第二部分：初始化与多样性）
+
+> 本节只存在于分支 `C`。最终合入 `main` 时，各分支的第 8 节会在 AGENTS.md 末尾发生冲突，保留全部内容即可。
+
+**研究问题：** TabM 的各个适配器中，哪个最关键？子模型之间的差异（多样性）从哪里来：适配器初始化的随机扰动、各自打乱的训练批次，还是 dropout？这种多样性如何影响训练过程？
+
+**公共设置（与 B 一致）：**
+- 数据集（9 个）：`churn`、`california`、`house`、`adult`、`diamond`、`otto`、`higgs-small`、`sberbank-housing`、`ecom-offers`。
+- 基础配置：`paper/exp/tabm/<数据集>/0-evaluation/0.toml`，即官方调好的 TabM 超参数。每次只改要研究的部分。
+- 对照组：A 跑的标准 TabM，以及官方的 `tabm-mini`、`tabm-sharetrainingbatches` 结果。
+
+### 实验清单
+
+| 编号 | 实验 | 论文出处 | 种子数 |
+| :-: | :-- | :-- | :-: |
+| ⑤ | 适配器消融：TabM_naive、TabM_bad、TabM_mini、TabM | 图 2、3.3 节 | 15 |
+| ⑥ | 第一个适配器的初始化分布与扰动幅度 σ | 3.3 节；代码中的 `tabm-normal` 论文没有用过 | 5 |
+| ⑦ | 多样性来源 2×2：初始化扰动 × 训练批次 | 3.4 节（♠） | 5 |
+| ⑧ | $k=1$ 与 $k=32$ 的训练曲线、死神经元比例 | 图 5、5.1 节、5.4 节、附录 D.5 | 1–3 |
+| ⑨ | （选做）学习率、批大小与 $k$ 的关系 | 附录 A.3 中作者的猜想 | 3–5 |
+
+**代码改动**（写在 `paper/bin/model.py` 中；新增选项，默认行为必须与原实现一致）：
+- `arch_type = "tabm-naive"`：原版 BatchEnsemble。所有乘性适配器 R、S 都用 ±1 随机初始化，即 `make_efficient_ensemble(..., scaling_init='random-signs')`。
+- `arch_type = "tabm-bad"`：在 naive 的基础上去掉第一层的 R，即第一层 `ensemble_scaling_in=False`，其余 3N−1 个适配器保持不变。
+- 第一个适配器的初始化扩展：
+  - 增加均匀分布；
+  - 增加以 1 为中心、幅度可调的扰动 $r = 1 + \sigma\varepsilon$（$\varepsilon$ 为 ±1 或标准正态），由一个新配置项控制，例如 `[model] first_adapter_sigma`；
+  - 默认值保持原来的 ±1 初始化。
+- 这部分代码 D、E 也可能用到。写好、测过之后告诉组长，由组长合入 `main`。
+
+**⑤ 适配器消融**
+- naive 和 bad 直接沿用 TabM 调好的超参数。论文中每个变体都单独调过参，这一差异要在报告里写明。
+- 跑 15 个种子，与 A 的 TabM、官方 `tabm-mini` 的结果对比。
+- 目标是验证论文的结论：mini ≈ naive > bad，TabM 最好，即第一个适配器 R 最关键。
+
+**⑥ 初始化分布与扰动幅度**
+- 分布：±1（默认）、标准正态（即现有的 `tabm-normal`）、均匀。
+- 扰动幅度：$\sigma \in \{0, 0.1, 0.3, 1\}$。
+- σ=0 时第一个适配器全为 1，所有子模型初始化完全相同，可以观察"没有初始多样性"时性能退化到什么程度。
+
+**⑦ 多样性来源 2×2**
+- 两个因素：
+  - 初始化：默认 vs σ=0；
+  - 训练批次：独立打乱（默认）vs `share_training_batches = true`。
+- 注意：各子模型偏置的初始化本来就完全相同（见 `lib/deep.py` 中 `LinearEfficientEnsemble.reset_parameters`）。所以 σ=0 且共享批次时，子模型之间只剩 dropout 带来的差异。
+- 可再加一组 `dropout = 0` 作为第三个因素，把这个来源也拆开。
+
+**⑧ 训练动态与死神经元**
+- 按附录 D.5 设置：
+  - 模型用 `tabm-mini`，$n=3$，$d=512$；
+  - dropout 和 weight decay 都关掉；
+  - 固定轮数、不早停：设 `n_epochs`，`patience` 设得足够大；
+  - 学习率分别对 $k=1$、$k=32$ 选取。论文的网格是 `logspace(1e-5, 5e-3, 25)`，我们缩减为约 6 个值。
+- 训练曲线：选 4 个数据集，例如 churn、house、otto、california。记录每轮的训练、测试损失，包括集成整体和单个子模型的平均。
+- 死神经元：在验证集最好的检查点上，取 2048 个训练样本，统计从未激活的 ReLU 神经元比例。比较 $k=1$ 与 $k=32$（原文：0.29±0.17 → 0.14±0.09）。
+
+**⑨（选做）学习率与批大小**
+- 对 MLP 和 $k \in \{1, 8, 32\}$ 的 TabM 扫描学习率，并改变批大小。
+- 检验作者的猜想："TabM 的最优学习率更高，是因为等效批大小更大"。
+
+### 交付物（`results/C/`）
+
+- `ablation.csv`、`init_sigma.csv`、`diversity_2x2.csv`、`dead_neurons.csv`。
+- `figures/`：
+  - 消融柱状图（类似原文图 2 的局部）；
+  - 性能随 σ 的变化；
+  - 2×2 热力图或柱状图；
+  - 类似原文图 5 的训练曲线。
+- `LOG.md`：按第 3 节格式记录。
+- 报告写在 Overleaf 的 `sec/5b_init.tex`，PPT 写在"参数实验"一节中 C 的页面。
+- 报告用的数字宏是 `\resCBestInit`，放在 `results.tex`。
