@@ -143,3 +143,65 @@ ML-tabm/
 ## 7. 最终汇总
 
 截止前，各成员确认自己分支上的 `results/<X>/` 已完整、`LOG.md` 已更新并已推送。组长再按 A→E 的顺序把各分支合入 `main`。由于每人只写自己的文件夹，合并时一般不会冲突。若公共代码出现冲突，由组长与相关成员一起解决。
+
+## 8. 本分支任务：B（第二部分：规模与容量）
+
+> 本节只存在于分支 `B`。最终合入 `main` 时，各分支的第 8 节会在 AGENTS.md 末尾发生冲突，保留全部内容即可。
+
+**研究问题：** TabM 的性能如何随集成规模 $k$ 和网络容量（宽度 $d$、深度 $n$）变化？共享权重的集成与不共享权重的集成相比如何？
+
+**公共设置（与 C 一致）：**
+- 数据集（9 个）：`churn`、`california`、`house`、`adult`、`diamond`、`otto`、`higgs-small`、`sberbank-housing`、`ecom-offers`。
+- 基础配置：`paper/exp/tabm/<数据集>/0-evaluation/0.toml`，即官方调好的 TabM 超参数。每次只改要研究的参数。
+- 种子：默认 5 个（0–4）。
+- 对照组：A 跑的标准 TabM（$k=32$，15 个种子）。
+
+### 实验清单
+
+| 编号 | 实验 | 论文出处 | 做法 |
+| :-: | :-- | :-- | :-- |
+| ① | $k$ × 宽度 / 深度扫描 | 图 7、5.3 节、附录 D.7 | 见下文 |
+| ② | 最好的单个子模型 TabM[B]、贪心子集 TabM[G] | 图 6、5.2 节 | 不用另跑，见下文 |
+| ③ | 共享权重 vs 不共享：MLP×k、TabM_packed | 图 2、3.3 节 | 见下文 |
+| ④ | 计算开销随 $k$ 的变化 | 4.3 节、表 3 | 从 ① 的输出中统计 |
+
+**① $k$ × 宽度 / 深度扫描**
+- 网格：
+  - $k \in \{1, 2, 4, 8, 16, 32, 64, 128\}$；
+  - 主线固定 $n=3$，取 $d \in \{64, 128, 256, 512\}$；
+  - 另固定 $d=512$，取 $n \in \{1, 2\}$。
+- 算力不够时用精简版：$d \in \{128, 512\}$。
+- 按论文设置：`dropout = 0.1`；每个 $(k, n, d)$ 单独选学习率。
+- 选学习率的方法：在候选 `lr ∈ {1e-4, 3e-4, 1e-3, 3e-3}` 中，用种子 0 的验证集指标选出最佳值，再用该学习率跑 5 个种子。选择过程也要记入 LOG。
+- 要改的配置项：`[model] k`、`[model.backbone] n_blocks / d_block / dropout`、`[optimizer] lr`。
+- 建议写一个脚本批量生成配置，放在 `results/B/scripts/`。生成的配置放在 `paper/exp/course/B/k-sweep/n=<n>,d=<d>/k=<k>/<数据集>/0-evaluation/`。
+
+**② TabM[B] 和 TabM[G]**
+- 当输出目录名以 `-evaluation` 结尾时，官方 `bin/model.py` 会自动生成同级的 `*-best-head-evaluation/` 和 `*-greedy-heads-evaluation/` 目录（`head_selection` 默认开启）。
+- 所以 ① 的每次运行都自带这两项结果，只需汇总。
+- 要回答的问题：增大 $k$ 时，集成整体在变好，单个子模型是否在变差？
+
+**③ 共享权重 vs 不共享**
+- MLP×k：
+  - 用官方 MLP 配置（`paper/exp/mlp/<数据集>/0-evaluation/0.toml`）跑 32 个种子；
+  - 对任意 $k$ 个种子的预测取平均，自己写脚本实现，可参考 `bin/ensemble.py`；
+  - 预测文件不入库，所以要在自己的机器上跑，不能用 A 的结果。
+- TabM_packed：用官方配置（`paper/exp/tabm-packed/...`），取 $k \in \{4, 8, 16, 32\}$。
+- 和同样 $k$ 下的 TabM 画在同一张图里。
+
+**④ 计算开销**
+- 训练时间、参数量直接从 `report.json` 的 `time` 和 `n_parameters` 读取。
+- 显存需要自己记录，例如在脚本里调用 `torch.cuda.max_memory_allocated()`。
+- 只在同一型号显卡上的结果之间比较时间。
+
+### 交付物（`results/B/`）
+
+- `k_sweep.csv`：列为 数据集、n、d、k、lr、指标均值、标准差、TabM[B]、TabM[G]、训练时间、参数量。
+- `figures/`：
+  - 类似原文图 7 的曲线：相对 MLP 的提升随 $k$ 的变化；
+  - 集成整体 vs 最佳单个子模型随 $k$ 的变化；
+  - TabM、MLP×k、TabM_packed 的对比；
+  - 开销曲线。
+- `LOG.md`：按第 3 节格式记录。
+- 报告写在 Overleaf 的 `sec/5a_k.tex`，PPT 写在"参数实验"一节中 B 的页面。
+- 报告用的数字宏是 `\resBBestK`，放在 `results.tex`。
