@@ -186,7 +186,7 @@ ML-tabm/
 
 | 编号 | 内容 | 对应论文图表 | 估算成本 |
 | :-: | :-- | :-- | :-: |
-| 0 | 搭环境、准备数据、写 TabReD 格式转换脚本 | — | 半天 |
+| 0 | 搭环境、准备数据（含 TabReD 转换） | — | 1–2 小时 |
 | 1 | **最先做**：在 B、C 共用的 9 个数据集上跑 MLP 和 TabM | B、C 的对照组 | 约 2 A100-h |
 | 2 | **第一档**：MLP、MLP†、TabM、TabM†mini，43 个数据集，各 15 个种子 + 5 模型集成 | 图 3（深度模型部分）、表 18–20、图 11、表 3、图 2 最右的 TabM†mini×5 | 约 31 A100-h |
 | 3 | **第二档**：XGBoost、LightGBM、CatBoost，用官方调好的配置，各 15 个种子 | 图 3 左栏的排名、图 9 临界差异图 | 主要占 CPU |
@@ -195,11 +195,8 @@ ML-tabm/
 
 **0. 环境与数据**
 - 按第 5 节准备 `paper/data/`，然后跑通 `exp/debug/0.toml`。
-- TabReD 格式转换：
-  - 新版 `tabred` 下载工具的输出格式是 `x_num.npy`、`y.npy`、`splits/default/train.npy` 等；
-  - 而 `paper/tools/prepare_tabred.py` 期望的格式是 `X_*.npy`、`Y.npy`、`split-default/train_idx.npy`。
-  - 需要写一个转换脚本，放在 `paper/tools/`。写好并核对无误后告诉组长合入 `main`，其他人也要用。
-- 43 个数据集中有 7 个 TabReD 数据集，转换完成之前可以先跑其余数据集。
+- TabReD：转换脚本 `paper/tools/convert_tabred.py` 已在 `main` 上，并经过验证。按第 5 节准备 TabReD 数据：要么向组长要转换好的数据，要么自己下载后转换。
+- 43 个数据集中有 7 个 TabReD 数据集（不含 weather）。数据到位之前，可以先跑其余数据集。
 
 **1. B、C 的对照组（第 1 天内完成并推送）**
 - 数据集：`churn`、`california`、`house`、`adult`、`diamond`、`otto`、`higgs-small`、`sberbank-housing`、`ecom-offers`。
