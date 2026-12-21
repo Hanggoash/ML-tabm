@@ -179,6 +179,7 @@ ML-tabm/
 **公共设置（与 C 一致）：**
 - 数据集（9 个）：`churn`、`california`、`house`、`adult`、`diamond`、`otto`、`higgs-small`、`sberbank-housing`、`ecom-offers`。
 - 基础配置：`paper/exp/tabm/<数据集>/0-evaluation/0.toml`，即官方调好的 TabM 超参数。每次只改要研究的参数。
+- 数据：其中 `sberbank-housing`、`ecom-offers` 来自 TabReD。按第 5 节获取：推荐直接向组长要转换好的数据，也可以自己下载后用 `tools/convert_tabred.py` 转换。其余 7 个数据集在官方 `data.tar` 里。
 - 种子：默认 5 个（0–4）。
 - 对照组：A 跑的标准 TabM（$k=32$，15 个种子）。
 
