@@ -25,8 +25,8 @@ TabM 用一个模型高效模拟 $k$ 个 MLP 组成的集成（默认 $k=32$）�
 | 编号 | 分支 | 任务 | 内容 |
 | :-: | :-: | :-- | :-- |
 | A | [`A`](https://github.com/Hanggoash/ML-tabm/tree/A) | **Baseline 复现** | 在计算预算内尽可能多地复现原论文的模型和基线（MLP、TabM 系列、GBDT 等），并与论文报告的结果对比。 |
-| B | [`B`](https://github.com/Hanggoash/ML-tabm/tree/B) | **参数实验：集成规模 $k$** | 研究集成规模 $k$ 对性能、训练开销等的影响。 |
-| C | [`C`](https://github.com/Hanggoash/ML-tabm/tree/C) | **参数实验：初始化方式** | 研究适配器初始化方式的影响，如 TabM 与 TabM<sub>naive</sub> 等。 |
+| B | [`B`](https://github.com/Hanggoash/ML-tabm/tree/B) | **参数实验：规模与容量** | 研究集成规模 $k$ 与网络宽度、深度对性能的影响，分析子模型质量，对比共享权重的 TabM 与独立集成（MLP×k、TabM<sub>packed</sub>），以及计算开销。 |
+| C | [`C`](https://github.com/Hanggoash/ML-tabm/tree/C) | **参数实验：初始化与多样性** | 适配器消融（TabM<sub>naive</sub>、TabM<sub>bad</sub>、TabM<sub>mini</sub>、TabM），研究初始化分布与扰动幅度，拆分子模型多样性的来源（初始化、训练批次、dropout），并分析训练动态与死神经元。 |
 | D | [`D`](https://github.com/Hanggoash/ML-tabm/tree/D) | **拓展一** | 原论文未涉及的拓展研究（方向待定）。 |
 | E | [`E`](https://github.com/Hanggoash/ML-tabm/tree/E) | **拓展二** | 原论文未涉及的拓展研究（方向待定）。 |
 
