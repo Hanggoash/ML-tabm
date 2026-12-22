@@ -1,3 +1,107 @@
 # A：Baseline 复现：实验日志
 
 记录格式见仓库根目录 AGENTS.md 第 3 节，新记录追加在文件末尾。
+
+## 2026-12-22 上卡前工具准备与 AutoDL 流程核实
+
+- 目的：在任务 A 正式租卡前准备配置、环境安装、预检和断点续跑，并核实平台使用方式。
+- 代码版本：基于 `b3bdcb4f9`（分支 A）；本次新增准备工具尚未提交。
+- 命令：`python results/A/scripts/prepare_a.py generate`；`python results/A/scripts/run_a.py --phase priority --dry-run`；`paper/local/a-cpu-310/bin/python paper/local/check_a_pipeline.py`。
+- 配置：327 份官方来源配置放在 `paper/exp/course/A/`；缺少的 5 份 Mercedes 配置单独登记。首批计划为 18 个模型配置、9 个数据集组、15 种子。
+- 数据集 / 种子：CPU 集成验证仅使用隔离临时目录内的合成回归、二分类数据，各四种模型、种子 0–4，共 40 次短训练及 8 次五模型集成；没有使用或下载真实课程实验数据。
+- 硬件与环境：本地 macOS arm64 CPU，Python 3.10.20、Torch 2.7.1；不是 RTX PRO 6000 性能测试。
+- 结果：四种模型均生成 DONE、报告、检查点和有限数值预测，五模型集成通过；重跑已完成的 TabM 评估后检查点时间戳不变。初期测试夹具的目录符号链接和分类预处理设置问题已修正，正式官方源码未修改。
+- 平台核实：仅查看已登录页面与官方文档；账户无实例、余额 0，当前主机空闲 GPU 为 0/8。未充值、开机、上传或初始化存储。
+- 结论 / 问题：详见 `AUTODL_GUIDE.md`、`BEFORE_GPU.md`。无卡模式资源为 0.5 核/2GB，仅安排轻量准备；目标 Linux/CUDA 环境、真实数据短跑及 GBDT 准备仍未完成。本条不包含论文复现指标或目标 GPU 实测耗时。
+
+## 2026-12-22 RTX 4090库存监控与一次购买控制准备
+
+- 目的：按用户明确授权，发现可用原版RTX 4090后租一张、包日一天，含扩容总费用不超过80元，禁止自动续费。
+- 代码版本：分支A，本地准备文件尚未提交。
+- 工具：`results/A/scripts/autodl_watch.py`记录库存和唯一购买意图；`autodl_bootstrap.sh`用于目标Linux实例启动首批实验；流程见`AUTODL_WATCH.md`。
+- 验证：模拟检查通过，覆盖型号严格匹配、矛盾库存、超过80元、旧快照、未知主机、重复claim及错误回执。`bash -n`通过。模拟测试没有浏览器或付款操作。
+- 实际平台状态：本会话检查到RTX 4090为0/1736，账户可用余额100元，实例数量0。未付款或开机。
+- 问题：普通实例公开API没有库存/包日创建接口；Pro创建只支持按量。独立stdio工具客户端不能复用当前应用授权，Codex CLI也尚未登录。后台运行方式待用户选择；当前仅由本会话进行网页检查。
+
+## 2026-12-22 切换为当前浏览器监控
+
+- 用户最终选择：每次直接在当前浏览器窗口查看，不再使用独立CLI监控，无需命令行登录。
+- 方法：同一个AutoDL市场标签页切换六个地区；等待地区主机列表同步，记录原版RTX 4090标签。每轮之后等待30秒；发现候选后重新选择包日、单卡及具体主机。
+- 实际观察：西北B为0/1736，北京B为0/1344，重庆A为0/332，内蒙B为0/1704；北京A和佛山未列出该型号，不能当成已查询到零库存。没有租用、扣费或GPU实验结果。
+- 工具改进：状态账本按地区分别保存库存，防止把地区数量误认为全平台汇总。模拟检查通过，覆盖地区混淆和原有预算、型号、重复购买限制；远程bootstrap脚本语法检查通过。
+- 传输准备：`prepare_autodl_bundle.py`将真实A分支Git历史和当前A脚本/配置打包到Git忽略目录，不包含本地数据、虚拟环境或凭据。目标Linux环境与真实数据训练仍须租卡后实测。
+- 监控边界：依赖当前会话、电脑唤醒和浏览器登录；不创建定时自动化或CLI后台进程。
+
+## 2026-12-22 AutoDL HTTP监控：5线程与飞书通知
+
+- 目的：按用户更新后的4090/4090D、单卡包日1天、总计≤¥80授权，实现地区库存并发查询和唯一购买。
+- 代码版本：b3bdcb4f922de93cae25f9f553a5f1d63ad984a4（分支A，当前A脚本未提交）。
+- 配置：results/A/scripts/autodl_watch_policy.json；程序autodl_http_watch.py；接口与静态源码证据autodl_api_evidence.json。
+- 实现：最多5线程轮转6地区，约30秒一轮；threading单锁与fcntl进程锁；提交前持久化意图；创建订单与支付分开；订单型号/镜像/卡数/天数/价格核对；未知结果不重试；成功关闭到期转按量并保存回执。
+- 通知：按用户新要求取消Codex CLI唤醒，使用飞书签名webhook。首次无密钥测试被19021拒绝；用户提供签名密钥后真实测试收到成功响应。两种凭据均仅在Git忽略目录、权限600。
+- 验证：python3 results/A/scripts/check_autodl_http_watch.py，11项离线模拟测试通过；原浏览器账本测试通过；真实只读once通过。未使用实际付款测试接口。
+- 首批磁盘：采用50GiB免费盘，不付费扩容；7公开集14模型报告参数张量估算约2.74GB（模型与Adam，15种子），不是完整磁盘实测。Bootstrap新增安装前25GiB、下载后10GiB空闲检查。
+- 实验状态：尚未租用、尚未产生订单或扣费、尚未运行真实GPU训练。下一步启动已授权监控，成功后核实回执并部署。
+
+- 监控启动验证：后台PID 21087，模式http，已完成6地区首轮查询；当前watching、purchase_count=0。飞书签名测试成功；未租用。实际运行状态以Git忽略目录state.json为准。
+
+## 2026-12-22 RTX4090D实例确认与远程部署
+
+- 目的：使用已租用实例启动任务A首批实验。
+- 代码版本：b3bdcb4f922de93cae25f9f553a5f1d63ad984a4（A，包含未提交的A配置及脚本传输包）。
+- 实例：4f6a469bd1-6aa292b7，重庆A区，1×RTX4090D；实付¥42.75，包日1天，到期2026-12-23T12:10:21+08:00；已核实auto_trans_to_payg=0。没有重复创建或付款。
+- 核验修正：实际instance/detail以instance_uuid标识实例，实例列表以uuid标识且包含型号快照与到期设置；支付后订单状态最终为success。原监控将已支付实例误记payment_unknown，按真实返回修正并补齐回执，11项模拟测试仍通过。
+- 服务器检查：Python3.10.8；GPU为NVIDIA GeForce RTX4090D、24564MiB、驱动595.71.05；16CPU核、约62GiB内存，数据盘50GiB。连接前无实验进程。
+- 部署：上传约17.6MB包，SHA256验证；在/root/autodl-tmp/ML-tabm安装A工作区；安装tmux；task-a会话后台执行autodl_bootstrap.sh，日志results/A/logs/bootstrap.log。
+- 当前状态：安装依赖进行中，尚未完成GPU预检或训练，不记录为实验成功。成功租用与部署开始的飞书通知已确认发送。
+- 2026-12-22 数据下载修复：服务器直连 Hugging Face 连接超时；`/etc/network_turbo` 明确输出平台已停止维护学术加速，未设置任何代理。AutoDL 官方文档列出的 `hf-mirror.com` 返回 HTTP 200，已在独立 `task-a-data` 会话下载公共归档。新增 `download_a_data.py`，按公开仓库 LFS 元数据的 1,034,147,840 字节与 SHA256 `d8038250c20a83f241bab822c32b71c622c032b8c25559e9ab26caeafca5385d` 校验后暂存解压七个首批公开集；校验和数据预检通过之前不计作实验完成。原 bootstrap 仍在安装 pinned 依赖，没有修改服务器上正在执行的脚本。
+
+## 2026-12-22 昼夜实验监控与队列衔接
+
+- 目的：按北京时间 08:00–21:59 每半小时、22:00–07:59 每小时检查当前实验卡，及时修复和规划 A 实验。
+- 代码版本：b3bdcb4f922de93cae25f9f553a5f1d63ad984a4（A，监控工具及 A 准备文件尚未提交）。
+- 连接：当前 RTX4090D 实例，专用 SSH 密钥保存在 Git 忽略目录，未在提示或结果中保存密码。
+- 命令：`python3 results/A/scripts/check_training.py --backup`；远程 `monitor_a.py --save`；tmux `task-a-plan` 执行 `supervise_a.py`。
+- 定时任务：白天 24537170-a330-457f-916f-c6323eaf84b6、夜间 b870cfbb-7e1b-402c-8653-5457805aacbd，均 ACTIVE，绑定当前聊天；依赖本机保持唤醒、联网及 Codex 运行。
+- 真实数据准备：现有镜像下载已完成，1034147840 字节，SHA256 d8038250c20a83f241bab822c32b71c622c032b8c25559e9ab26caeafca5385d；复核后安全补齐其余公开目录。实际可用 76 个数据集-划分、299 份模型配置；7 个 TabReD 目录未到位。这些数字是数据准备量，不是训练结果。
+- 当前实验状态（12:31 检查）：GPU 0%、显存约 1MiB，无已完成种子；PyTorch2.7.1/cu128 已安装，其他固定依赖仍在安装。task-a-plan 的真实状态 waiting_for_existing_pipeline；未记录任何论文复现指标。
+- 队列规划：原 task-a 优先运行 MLP/TabM 对照组，成功完成后衔接四种深度模型 core，默认最多四个数据集并发；校验和跳过已完成种子，预留至少 10GiB 磁盘。run_a.py 增加进程文件锁，避免两个队列同时写入输出。
+- 验证：三个新增 Python 脚本编译通过；本地真实第二个 run_a 进程在锁被占用时于预检和训练前拒绝启动；远程专用密钥连接、GPU/进程采样、cgroup 资源读取和小型证据备份均实际通过。备份包含配置、报告和日志，不含模型权重、数据集及预测数组。
+- 到期：2026-12-23 12:10:21 +08:00；队列 12:00 正常停止并准备最后备份，不自动续费、扩盘、转按量或新增租用。操作规程见 EXPERIMENT_MONITOR.md。
+
+- 2026-12-22 安装兼容性修正：服务器 pip 因 TensorBoard 的间接依赖 cryptography 与固定 typing-extensions 反复回溯。参考本机 40 次隔离短训练实际环境，将 cryptography 固定为 45.0.7；先复制 51 份已下载 wheel 到服务器 Git 忽略的 a-wheelhouse，再中断仅属于 A 环境的 pip 进程，保留 bootstrap_install_attempt1.log。旧 bootstrap 已退出后才同步修正并重启 task-a；模型、数据划分、优化器配置未修改。
+- 公开数据完整性：服务器 76 个公开数据/划分目录、711 个文件共 333,190,415 字节与已校验归档逐文件 SHA256 匹配，验证时间 2026-12-22T12:33:24+08:00；证据 results/A/logs/public_data_inventory.json。
+
+## 2026-12-22 12:36 白天巡检：安装重试与衔接队列恢复
+
+- 目的：检查当前环境准备、训练进程、GPU 和备份；与 12:33 快照对照。
+- 实际检查（12:34:42）：完成种子仍为 0，GPU 三次采样均 0%，显存 1MiB、30°C；实例 cgroup 上限 16 核/62GiB，内存使用约 8.87GiB，可用磁盘约 42.20GiB，无已完成产物错误。
+- 进展：76 个公开数据集-划分保持就绪；原依赖安装出现 cryptography 版本回溯。旧 pip 进程随后被取消，12:35:34 已有新的 task-a 启动，使用现有 wheelhouse，并补充 cryptography==45.0.7；本轮没有取消或重启该安装进程。
+- 调整：原 task-a-plan 因 bootstrap 中断退出且状态 blocked。本轮检查没有活动的衔接队列后，仅恢复 task-a-plan，等待当前真实 bootstrap 完成，避免首批结束后卡空闲；未启动重复训练或覆盖结果。
+- 备份：已下载 evidence-20261222-123447.tar.gz，113514 字节，保留本轮检查前的安装日志和小型证据，不含权重。
+- 结论：当前仍为环境安装重试，尚无训练结果；新安装在推进，暂无用户操作要求。下次巡检重点确认依赖检查、GPU 预检及首批真实训练是否启动；若继续失败，依据最新日志修复。
+
+- 安装收尾：PIP_FIND_LINKS 默认仍会优先选择索引中的相同版本，所以 setup_blackwell.sh 增加可选 A_WHEELHOUSE 离线安装；补齐 pycparser、cloudpickle、pyasn1、greenlet、oauthlib，失败尝试保留独立日志。最终 pip check 通过，七公开集完整 GPU 预检 errors=[]，Torch2.7.1+cu128/CUDA12.8/RTX4090D。California 的 MLP 单种子真实训练已启动；短跑和首批完成状态待后续实际报告确认。
+
+## 2026-12-22 12:44 巡检完成：首个真实种子与四组并发策略
+
+- 目的：恢复稳定的实验衔接，确认真实训练启动并提高后续单卡利用率。
+- 当前环境：现有 wheelhouse 修复已完成安装，GPU 预检通过；本轮复核离线依赖解析通过，保留已在运行的 task-a。科学模型、官方配置、数据划分和种子未改变。
+- 实际结果：california / mlp / seed 0 已完成，来源 paper/exp/course/A/mlp/california/0-evaluation/0/report.json 和 DONE；报告 val score -0.4902495423664484、test score -0.49621954396857787，模型训练 time 0:00:58.619564。单种子结果不是 15 种子均值；没有使用测试集调参。
+- 当前训练（12:43:55 快照）：california / tabm / seed 0 有真实 official_worker 进程，未完成；GPU 三次 10%、12%、12%，显存 2339MiB，35°C；空闲磁盘约 41.64GiB，完成产物校验无错误。
+- 调整：supervise_a.py 改为在 bootstrap 中断后的进程空档保持 waiting_for_pipeline_recovery，等待修复；不会自行重复启动失败的 bootstrap。真实日志已确认从 recovery 转回 waiting_for_existing_pipeline。
+- 调整：run_a.py 在至少五种子队列启动时读取 results/A/logs/monitor_workers.txt，值已设为 4，明确打印策略覆盖；单种子校验保持原并发。真实 dry-run 输出 14 model configs、7 dataset groups、15 seeds、4 concurrent groups，下一次 priority 与后续 core 生效；当前 TabM 单种子没有被中断。
+- 验证：修改脚本编译通过，接续队列有真实存活进程；已有种子继续受完成文件校验及全队列进程锁保护。
+- 备份：evidence-20261222-124359.tar.gz，319629 字节；含当前首个报告、配置、日志和监控代码，不含模型权重、数据集及预测数组。
+- 下一轮：检查四组 priority 是否实际启动、种子增量与吞吐；若 OOM 或 CPU/RAM 饱和则降低下一次启动的并发，优先完成 7 个公开对照集的 MLP/TabM 15 种子和五模型集成，再接续 core。
+
+## 2026-12-22 California 验证完成与首批正式启动
+
+- 目的：确认实际 RTX4090D 上的完整训练、检查点加载和评估成功，并启动 B/C 对照组。
+- 代码版本：b3bdcb4f922de93cae25f9f553a5f1d63ad984a4（A），加本轮 A 环境与运行脚本；未修改官方训练源码。
+- 命令：`A_WHEELHOUSE=/root/autodl-tmp/ML-tabm/paper/local/a-wheelhouse bash results/A/scripts/autodl_bootstrap.sh`；内部先跑 California 两模型各1种子，再运行七公开集15种子。
+- 配置 / 数据：course/A/mlp 与 course/A/tabm 的 California 官方超参数；种子0；已完成种子复用。
+- 实际验证结果：MLP time=0:00:58.619564、test RMSE=0.49621954396857787、45553参数；TabM time=0:01:50.172093、test RMSE=0.4429676829599382、438688参数。仅单种子验证，不作为复现均值。对应 report.json/DONE 已同步本机；预测保留服务器。
+- 正式队列启动时间：2026-12-22T12:44:13+08:00；七公开集×两模型×15种子=210次训练，monitor_workers.txt 实际设置4。真实进程和 GPU 显存使用已确认。
+- 2026-12-22T12:46:07+08:00 快照：27个种子已完成，artifact_errors=[]；GPU瞬时利用率91%、显存2913MiB；数据盘空闲41.06GiB。这是单次采样，不能代表平均效率。
+- 首批结论：训练已实际启动，尚未完成210次训练或正式统计。sberbank-housing/ecom-offers数据仍待组内提供。已发送并确认飞书启动通知。后续 task-a-plan 等首批成功完成再运行现有数据的 core；到2026-12-23 12:00停止后续队列，实例到期2026-12-23 12:10:21，禁止转按量。
