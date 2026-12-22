@@ -1740,3 +1740,11 @@
 - 五模型集成组数=0；集成均值=。
 - 平均每种子报告秒数=12.634113466666667（report.time；并行队列，不可用于效率对比）。
 - 来源：paper/exp/course/A/tabm/churn；汇总：results/A/stages/models/tabm/churn/seeds.csv。
+
+## 2026-12-22T13:40:21+08:00 ensemble 模型汇总完成
+
+- 模型/数据集：tabm / churn；15种子全部完成。
+- test score均值=0.8606666666666667；样本标准差=0.0015197117521174189。
+- 五模型集成组数=3；集成均值=0.8611666666666666。
+- 平均每种子报告秒数=12.634113466666667（report.time；并行队列，不可用于效率对比）。
+- 来源：paper/exp/course/A/tabm/churn；汇总：results/A/stages/models/tabm/churn/ensemble.csv。
