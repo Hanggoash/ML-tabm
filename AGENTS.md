@@ -264,13 +264,13 @@ python tools/course_metrics.py compare --datasets common9 --seeds 5 --baseline m
 
 > 本节只存在于分支 `A`。最终合入 `main` 时，各分支的第 8 节会在 AGENTS.md 末尾发生冲突，保留全部内容即可。
 
-**研究问题：** 用作者公开的调好的超参数，能否复现论文的主对比结果？即在深度模型中 TabM 最好、平均排名优于 GBDT，以及 TabM 相对 MLP 平均提升约 2.15%。
+**研究问题：** 用作者公开的调好的超参数，能否复现论文的主对比结果？即在深度模型中 TabM 最好、平均排名优于 GBDT，以及 TabM 相对 MLP 的平均提升（论文 46 个数据集为 +2.15%；我们的 43 个数据集上，官方结果对应 +2.13%，以后者为参照）。
 
 **总体原则：**
 - 全部模型调参需要约 933 A100-h，远超预算，所以**不重新调参**。直接用官方调好的超参数（`paper/exp/<模型>/.../0-evaluation/0.toml`）重跑 15 个种子。
 - 另在 3 个小数据集上从头调一次参，验证调参流程本身可以复现。
 - **数据集范围：** 46 个数据集中去掉 3 个最大的（`microsoft`、`covtype2`、`weather`），剩 43 个。
-- **数据集与划分：** 来自 Grinsztajn 基准的数据集（官方目录 `why/`）有多个随机划分，每个划分是一个单独的目录，例如 `classif-num-medium-0-wine` 到 `classif-num-medium-4-wine`。43 个数据集共约 83 个"数据集-划分"目录，统计时先在同一数据集的各个划分上取平均。
+- **数据集与划分：** 来自 Grinsztajn 基准的数据集（官方目录 `why/`）有多个随机划分，每个划分是一个单独的目录，例如 `classif-num-medium-0-wine` 到 `classif-num-medium-4-wine`。43 个数据集共约 83 个"数据集-划分"目录，统计时把同一数据集的所有划分和种子混在一起算均值和标准差（见 7.2 节）。
 
 ### 实验清单（按优先级）
 
@@ -316,7 +316,8 @@ python tools/course_metrics.py compare --datasets common9 --seeds 5 --baseline m
 
   `<数据集路径>` 与官方目录一致，例如 `california`、`why/classif-num-medium-0-wine`、`tabred/sberbank-housing`。
 - 建议写一个批量脚本放在 `results/A/scripts/`，支持断点续跑：已有 `DONE` 文件的运行跳过。
-- 这些模型很小，一张 4090 可以同时跑 3–4 个进程，用 `CUDA_VISIBLE_DEVICES` 分配显卡。
+- 这些模型很小，一张 4090 可以同时跑 3–4 个进程，用 `CUDA_VISIBLE_DEVICES` 分配显卡，每个进程只指定一张。这样得到的 `time` 会偏大，不能用于训练效率对比。
+- `Mercedes_Benz_Greener_Manufacturing`（5 个划分）没有数值特征，没有 TabM†mini 的官方配置。这 5 个目录改跑 `tabm-mini`，结果放在 `exp/course/A/tabm-mini/`，汇总时用 `--fallback` 补上（命令见第 5 项）。
 - 跑的顺序：先小数据集，后大数据集；先 MLP、TabM，后 MLP†、TabM†mini。
 
 **3. 第二档：GBDT**
@@ -331,7 +332,7 @@ python tools/course_metrics.py compare --datasets common9 --seeds 5 --baseline m
 
 **4. 第三档（时间允许再做）**
 - **调参验证（约 3 A100-h）：** 在 `california`、`adult`、`churn` 上，用官方 `0-tuning.toml` 从头调 `mlp` 和 `tabm`。命令为 `bin/tune.py ... --continue`，再用 `bin/evaluate.py` 评估。把调出的超参数和结果与官方对比。
-- **训练效率：** 训练时间直接从 `report.json` 的 `time` 读取（图 4 左、图 10 左）。推理吞吐需要自己写脚本测（图 4 右）。只比较同一型号显卡上的结果。
+- **训练效率：** 训练时间要另外跑：每张卡只跑一个进程，选几个数据集各跑少量种子，再读 `report.json` 的 `time`（图 4 左、图 10 左；要求见 7.5 节）。不能用第 2 项并行跑出来的时间。推理吞吐需要自己写脚本测（图 4 右）。只比较同一型号显卡上的结果。
 - **TabR、FT-T 子集：** 用 `tabular-dl-tabr` 的官方配置，在 5–10 个中小数据集上跑。注意 FT-T 的配置只覆盖 `why/` 下的数据集。
 - **大数据集：** 第二张卡空闲时，在 `microsoft`、`covtype2`、`weather` 上跑 MLP 和 TabM，约 16 A100-h。
 
@@ -342,7 +343,17 @@ python tools/course_metrics.py compare --datasets common9 --seeds 5 --baseline m
 - MLP×k 和 TabM_packed 已划给 B。
 
 **5. 汇总分析**
-- 排名：按附录 D.3 的规则计算。均值减标准差仍优于对手才算胜出，排名是"分档"而不是严格名次。
+- 均值、标准差、相对提升、胜负和排名全部用公共脚本计算（算法见 7.2 节）：
+
+  ```bash
+  python tools/course_metrics.py compare --datasets main43 --baseline mlp \
+      mlp=exp/course/A/mlp mlp-piecewiselinear=exp/course/A/mlp-piecewiselinear \
+      tabm=exp/course/A/tabm tabm-mini-piecewiselinear=exp/course/A/tabm-mini-piecewiselinear \
+      --fallback tabm-mini-piecewiselinear=exp/course/A/tabm-mini --out-dir ../results/A/main43
+  ```
+
+  - GBDT 结果整理成同样的 `<数据集>/0-evaluation/<种子>/report.json` 结构后，加在命令后面即可；文件夹名不同时用 `@` 指定。
+- 排名：我们只有约 7 个模型，平均排名不能直接和论文图 3 的数字比。要对比，就用论文表 18–20 中同样的 7 个模型、同样的 43 个数据集重算一遍。
 - 相对 MLP 的提升：与图 3 一致，按随机划分和领域划分分开统计。论文中分别是 37 个和 9 个（8 个 TabReD 加 microsoft）；我们去掉 covtype2、microsoft、weather 后，分别为 36 个和 7 个。
 - 与官方结果逐个数据集对比：官方的 `report.json` 就在 `paper/exp/<模型>/...` 下，可以直接读。差异超过 1 个标准差的数据集要单独列出来分析。
 - 分类数据集另用 ROC-AUC 统计一遍（图 11），`report.json` 里已有 `roc-auc`。
@@ -350,9 +361,11 @@ python tools/course_metrics.py compare --datasets common9 --seeds 5 --baseline m
 
 ### 交付物（`results/A/`）
 
-- `main_results.csv`：每行一个"模型 × 数据集-划分"，列为指标均值、标准差、5 模型集成的均值、训练时间、参数量。
+- `main43/`：公共脚本输出的 `runs.csv`、`summary.csv`、`overall.csv`（含均值、标准差、相对提升、胜负、排名、参数量）。
+- `main43-ensemble5/`：5 模型集成的同样三张表，模型目录后加 `@0-ensemble-5`。
+- `timing.csv`：独占显卡测得的训练时间。
 - `vs_official.csv`：我们的结果与官方结果逐个对比。
-- `ranks.csv`：各模型的平均排名。
+- `ranks_vs_paper.csv`：同一组模型、同一批数据集上，我们的平均排名与用论文数字重算的平均排名。
 - `figures/`：
   - 复现版图 3（排名、相对 MLP 的提升，可选做一版混合引用数字的图）；
   - 我们与官方结果的散点对比图；
