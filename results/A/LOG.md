@@ -2269,3 +2269,11 @@
 - 报告秒数=158.437181；参数量=509760；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/tabm/diamond/0-evaluation/14/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:45:13+08:00 tabm / diamond / ensemble 0 (seeds 0,1,2,3,4) 完成
+
+- 阶段：0-ensemble-5；模型：tabm；数据集/划分：diamond；ensemble 0 (seeds 0,1,2,3,4)。
+- 实际验证 score=-0.12873320090314894；test score=-0.13027790753932655。
+- 报告秒数=None；参数量=None；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/tabm/diamond/0-ensemble-5/0/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
