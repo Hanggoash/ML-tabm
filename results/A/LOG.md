@@ -916,3 +916,11 @@
 - 报告秒数=119.578903；参数量=231202；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/mlp/higgs-small/0-evaluation/3/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:39:06+08:00 mlp / higgs-small / seed 4 完成
+
+- 阶段：0-evaluation；模型：mlp；数据集/划分：higgs-small；seed 4。
+- 实际验证 score=0.7232916879143294；test score=0.7136155022947476。
+- 报告秒数=75.213002；参数量=231202；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/mlp/higgs-small/0-evaluation/4/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
