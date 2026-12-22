@@ -2315,3 +2315,11 @@
 - 实际已完成种子=192；15种子完整模型/数据集=12；集成组=36。
 - auto_progress_results.csv 保留partial；main_results.csv仅列15种子完整组，集成完成数单列。
 - 不计算未完成全任务的排名或论文复现结论。
+
+## 2026-12-22T13:46:49+08:00 mlp / higgs-small / seed 12 完成
+
+- 阶段：0-evaluation；模型：mlp；数据集/划分：higgs-small；seed 12。
+- 实际验证 score=0.7250127485976543；test score=0.7185619581845997。
+- 报告秒数=101.091116；参数量=231202；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/mlp/higgs-small/0-evaluation/12/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
