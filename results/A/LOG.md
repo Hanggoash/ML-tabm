@@ -2179,3 +2179,11 @@
 - 修复：发布程序复用本机已登录GitHub CLI，记录fetched_head与pending状态；成功才标记published。
 - 待处理：GitHub返回403，账号shishaohua_ruijie无Hanggoash/ML-tabm写权限；当前只完成服务器提交/本机Git备份，尚未推送GitHub。后台重试，已请求用户添加协作者或切换有写权限的账号。
 - 验证：GitHub仓库读取成功；真实push权限失败已复核，不将读取/fetch成功写成push成功。
+
+## 2026-12-22T13:41:33+08:00 mlp / higgs-small / seed 8 完成
+
+- 阶段：0-evaluation；模型：mlp；数据集/划分：higgs-small；seed 8。
+- 实际验证 score=0.7280724120346762；test score=0.7219275879653239。
+- 报告秒数=146.433816；参数量=231202；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/mlp/higgs-small/0-evaluation/8/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
