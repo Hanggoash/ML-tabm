@@ -2350,3 +2350,10 @@
 - 训练报告：270；集成报告：54。
 - 可复查证据：`results/A/milestones/common9-baselines.json`。
 - 本地细粒度历史保留，GitHub以里程碑组织新增提交。
+
+## common9四深度模型对照实验完成：540次训练及108份集成
+
+- 本地来源：`4bf138cab53f597e7be3d39ab860eb832a2b89ba`。
+- 训练报告：540；集成报告：108。
+- 可复查证据：`results/A/milestones/common9-four-models.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。
