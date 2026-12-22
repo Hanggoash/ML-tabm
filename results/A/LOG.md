@@ -2336,3 +2336,10 @@
 - 训练报告：0；集成报告：0。
 - 可复查证据：`results/A/milestones/tabred-data-ready.json`。
 - 本地细粒度历史保留，GitHub以里程碑组织新增提交。
+
+## 阶段一首批7个数据集完成：MLP/TabM，210次训练及42份集成
+
+- 本地来源：`4bf138cab53f597e7be3d39ab860eb832a2b89ba`。
+- 训练报告：210；集成报告：42。
+- 可复查证据：`results/A/milestones/phase1-public7.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。
