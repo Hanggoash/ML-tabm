@@ -876,3 +876,11 @@
 - 五模型集成组数=0；集成均值=。
 - 平均每种子报告秒数=57.00417086666667（report.time；并行队列，不可用于效率对比）。
 - 来源：paper/exp/course/A/mlp/diamond；汇总：results/A/stages/models/mlp/diamond/seeds.csv。
+
+## 2026-12-22T13:39:02+08:00 ensemble 模型汇总完成
+
+- 模型/数据集：mlp / diamond；15种子全部完成。
+- test score均值=-0.14091889816583342；样本标准差=0.0015706645635016122。
+- 五模型集成组数=3；集成均值=-0.13648538673634855。
+- 平均每种子报告秒数=57.00417086666667（report.time；并行队列，不可用于效率对比）。
+- 来源：paper/exp/course/A/mlp/diamond；汇总：results/A/stages/models/mlp/diamond/ensemble.csv。
