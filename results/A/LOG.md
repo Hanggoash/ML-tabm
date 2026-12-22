@@ -1580,3 +1580,11 @@
 - 五模型集成组数=0；集成均值=。
 - 平均每种子报告秒数=137.37715666666668（report.time；并行队列，不可用于效率对比）。
 - 来源：paper/exp/course/A/tabm/california；汇总：results/A/stages/models/tabm/california/seeds.csv。
+
+## 2026-12-22T13:40:07+08:00 ensemble 模型汇总完成
+
+- 模型/数据集：tabm / california；15种子全部完成。
+- test score均值=-0.44243211916724384；样本标准差=0.0016040411384631028。
+- 五模型集成组数=3；集成均值=-0.4412565828499971。
+- 平均每种子报告秒数=137.37715666666668（report.time；并行队列，不可用于效率对比）。
+- 来源：paper/exp/course/A/tabm/california；汇总：results/A/stages/models/tabm/california/ensemble.csv。
