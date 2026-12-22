@@ -45,6 +45,124 @@
 
 - 监控启动验证：后台PID 21087，模式http，已完成6地区首轮查询；当前watching、purchase_count=0。飞书签名测试成功；未租用。实际运行状态以Git忽略目录state.json为准。
 
+## 2026-12-22 昼夜实验监控与队列衔接
+
+- 目的：按北京时间 08:00–21:59 每半小时、22:00–07:59 每小时检查当前实验卡，及时修复和规划 A 实验。
+- 代码版本：b3bdcb4f922de93cae25f9f553a5f1d63ad984a4（A，监控工具及 A 准备文件尚未提交）。
+- 连接：当前 RTX4090D 实例，专用 SSH 密钥保存在 Git 忽略目录，未在提示或结果中保存密码。
+- 命令：`python3 results/A/scripts/check_training.py --backup`；远程 `monitor_a.py --save`；tmux `task-a-plan` 执行 `supervise_a.py`。
+- 定时任务：白天 24537170-a330-457f-916f-c6323eaf84b6、夜间 b870cfbb-7e1b-402c-8653-5457805aacbd，均 ACTIVE，绑定当前聊天；依赖本机保持唤醒、联网及 Codex 运行。
+- 真实数据准备：现有镜像下载已完成，1034147840 字节，SHA256 d8038250c20a83f241bab822c32b71c622c032b8c25559e9ab26caeafca5385d；复核后安全补齐其余公开目录。实际可用 76 个数据集-划分、299 份模型配置；7 个 TabReD 目录未到位。这些数字是数据准备量，不是训练结果。
+- 当前实验状态（12:31 检查）：GPU 0%、显存约 1MiB，无已完成种子；PyTorch2.7.1/cu128 已安装，其他固定依赖仍在安装。task-a-plan 的真实状态 waiting_for_existing_pipeline；未记录任何论文复现指标。
+- 队列规划：原 task-a 优先运行 MLP/TabM 对照组，成功完成后衔接四种深度模型 core，默认最多四个数据集并发；校验和跳过已完成种子，预留至少 10GiB 磁盘。run_a.py 增加进程文件锁，避免两个队列同时写入输出。
+- 验证：三个新增 Python 脚本编译通过；本地真实第二个 run_a 进程在锁被占用时于预检和训练前拒绝启动；远程专用密钥连接、GPU/进程采样、cgroup 资源读取和小型证据备份均实际通过。备份包含配置、报告和日志，不含模型权重、数据集及预测数组。
+- 到期：2026-12-23 12:10:21 +08:00；队列 12:00 正常停止并准备最后备份，不自动续费、扩盘、转按量或新增租用。操作规程见 EXPERIMENT_MONITOR.md。
+
+## 2026-12-22 12:36 白天巡检：安装重试与衔接队列恢复
+
+- 目的：检查当前环境准备、训练进程、GPU 和备份；与 12:33 快照对照。
+- 实际检查（12:34:42）：完成种子仍为 0，GPU 三次采样均 0%，显存 1MiB、30°C；实例 cgroup 上限 16 核/62GiB，内存使用约 8.87GiB，可用磁盘约 42.20GiB，无已完成产物错误。
+- 进展：76 个公开数据集-划分保持就绪；原依赖安装出现 cryptography 版本回溯。旧 pip 进程随后被取消，12:35:34 已有新的 task-a 启动，使用现有 wheelhouse，并补充 cryptography==45.0.7；本轮没有取消或重启该安装进程。
+- 调整：原 task-a-plan 因 bootstrap 中断退出且状态 blocked。本轮检查没有活动的衔接队列后，仅恢复 task-a-plan，等待当前真实 bootstrap 完成，避免首批结束后卡空闲；未启动重复训练或覆盖结果。
+- 备份：已下载 evidence-20261222-123447.tar.gz，113514 字节，保留本轮检查前的安装日志和小型证据，不含权重。
+- 结论：当前仍为环境安装重试，尚无训练结果；新安装在推进，暂无用户操作要求。下次巡检重点确认依赖检查、GPU 预检及首批真实训练是否启动；若继续失败，依据最新日志修复。
+
+## 2026-12-22T12:41:13.308392+08:00 priority: california
+
+- 目的：任务 A priority 实验。
+- 代码版本：b3bdcb4f922de93cae25f9f553a5f1d63ad984a4（分支 A）。
+- 命令：`/root/autodl-tmp/ML-tabm/paper/local/a-blackwell-env/bin/python results/A/scripts/run_a.py --phase priority --datasets california --seeds 1 --workers 1`。
+- 数据集 / 种子：california；0–0。
+- GPU / 环境：{'torch': '2.7.1+cu128', 'cuda_runtime': '12.8', 'gpu': 'NVIDIA GeForce RTX 4090 D', 'capability': (8, 9)}。
+- 运行记录：`results/A/run_status_priority_20261222-124113-308392.json`。
+- mlp：completed；本次调用 64.1 秒；日志 `results/A/logs/mlp__california.log`。
+- tabm：completed；本次调用 115.1 秒；日志 `results/A/logs/tabm__california.log`。
+- 指标来源：对应 course/A 输出的 report.json；本次调用耗时包含续跑检查，不能当作单模型训练时间。
+
+## 2026-12-22 12:44 巡检完成：首个真实种子与四组并发策略
+
+- 目的：恢复稳定的实验衔接，确认真实训练启动并提高后续单卡利用率。
+- 当前环境：现有 wheelhouse 修复已完成安装，GPU 预检通过；本轮复核离线依赖解析通过，保留已在运行的 task-a。科学模型、官方配置、数据划分和种子未改变。
+- 实际结果：california / mlp / seed 0 已完成，来源 paper/exp/course/A/mlp/california/0-evaluation/0/report.json 和 DONE；报告 val score -0.4902495423664484、test score -0.49621954396857787，模型训练 time 0:00:58.619564。单种子结果不是 15 种子均值；没有使用测试集调参。
+- 当前训练（12:43:55 快照）：california / tabm / seed 0 有真实 official_worker 进程，未完成；GPU 三次 10%、12%、12%，显存 2339MiB，35°C；空闲磁盘约 41.64GiB，完成产物校验无错误。
+- 调整：supervise_a.py 改为在 bootstrap 中断后的进程空档保持 waiting_for_pipeline_recovery，等待修复；不会自行重复启动失败的 bootstrap。真实日志已确认从 recovery 转回 waiting_for_existing_pipeline。
+- 调整：run_a.py 在至少五种子队列启动时读取 results/A/logs/monitor_workers.txt，值已设为 4，明确打印策略覆盖；单种子校验保持原并发。真实 dry-run 输出 14 model configs、7 dataset groups、15 seeds、4 concurrent groups，下一次 priority 与后续 core 生效；当前 TabM 单种子没有被中断。
+- 验证：修改脚本编译通过，接续队列有真实存活进程；已有种子继续受完成文件校验及全队列进程锁保护。
+- 备份：evidence-20261222-124359.tar.gz，319629 字节；含当前首个报告、配置、日志和监控代码，不含模型权重、数据集及预测数组。
+- 下一轮：检查四组 priority 是否实际启动、种子增量与吞吐；若 OOM 或 CPU/RAM 饱和则降低下一次启动的并发，优先完成 7 个公开对照集的 MLP/TabM 15 种子和五模型集成，再接续 core。
+
+## 2026-12-22T12:44:15.557320+08:00 priority: churn
+
+- 目的：任务 A priority 实验。
+- 代码版本：b3bdcb4f922de93cae25f9f553a5f1d63ad984a4（分支 A）。
+- 命令：`/root/autodl-tmp/ML-tabm/paper/local/a-blackwell-env/bin/python results/A/scripts/run_a.py --phase priority --datasets churn california house adult diamond otto higgs-small --workers 2`。
+- 数据集 / 种子：churn；0–14。
+- GPU / 环境：{'torch': '2.7.1+cu128', 'cuda_runtime': '12.8', 'gpu': 'NVIDIA GeForce RTX 4090 D', 'capability': (8, 9)}。
+- 运行记录：`results/A/run_status_priority_20261222-124415-557320.json`。
+- mlp：completed；本次调用 106.0 秒；日志 `results/A/logs/mlp__churn.log`。
+- tabm：completed；本次调用 200.8 秒；日志 `results/A/logs/tabm__churn.log`。
+- 指标来源：对应 course/A 输出的 report.json；本次调用耗时包含续跑检查，不能当作单模型训练时间。
+
+## 2026-12-22T12:44:15.557320+08:00 priority: house
+
+- 目的：任务 A priority 实验。
+- 代码版本：b3bdcb4f922de93cae25f9f553a5f1d63ad984a4（分支 A）。
+- 命令：`/root/autodl-tmp/ML-tabm/paper/local/a-blackwell-env/bin/python results/A/scripts/run_a.py --phase priority --datasets churn california house adult diamond otto higgs-small --workers 2`。
+- 数据集 / 种子：house；0–14。
+- GPU / 环境：{'torch': '2.7.1+cu128', 'cuda_runtime': '12.8', 'gpu': 'NVIDIA GeForce RTX 4090 D', 'capability': (8, 9)}。
+- 运行记录：`results/A/run_status_priority_20261222-124415-557320.json`。
+- mlp：completed；本次调用 222.7 秒；日志 `results/A/logs/mlp__house.log`。
+- tabm：completed；本次调用 493.7 秒；日志 `results/A/logs/tabm__house.log`。
+- 指标来源：对应 course/A 输出的 report.json；本次调用耗时包含续跑检查，不能当作单模型训练时间。
+
+## 2026-12-22 13:00 巡检：首批两组完整对照与GPU高利用率
+
+- 目的：对照上一轮快照检查进度、资源和验证指标，保存可复查的小型阶段结果。
+- 快照时间：12:59:47 +08:00；完成种子由上一轮 1 增至 110，首批计划为 14 份模型配置 × 15 种子 = 210 次训练；无完成产物错误。
+- 完成组：MLP 的 adult、california、churn、house，以及 TabM 的 churn、house，均已完成 15 种子，每组有三份五模型集成报告。churn 和 house 的两个模型对照已完整；总计 6 个完成的模型-数据集组、18 份集成报告。
+- 在跑组：MLP diamond、MLP otto、TabM adult、TabM california 有四个真实 official_worker 进程；日志持续推进，指标有限，未发现 OOM、NaN 或终止报错。
+- 资源：GPU 三次 99%、98%、98%，显存 13575MiB/24564MiB，44–45°C；实例 RAM 约 15.34GiB/62GiB，CPU 上限 16 核、四个训练进程各约占一核；空闲磁盘 40.27GiB。维持四组并发，后续 core 仍等待首批成功完成。
+- 评估警告核实：Otto 的概率和警告来自 float32 预测；实际 seed 0 的 test 预测全为有限概率，范围 0–1，最大概率和误差 2.384185791015625e-7。当前固定 sklearn1.3.1 评估完成，原官方评估逻辑保持不变。
+- 整理工具：新增 summarize_a_progress.py，只读取证据归档中有 DONE 的实际报告；输出 progress_results.csv（明确标记部分完成和种子数）与 completed_results.csv（15 种子完成组），均值、样本标准差、集成指标、报告训练时间及参数量均可追溯到归档。
+- 验证与备份：evidence-20261222-125951.tar.gz，846465 字节；汇总实际得到 110 份种子报告、6 个完成组和18份集成报告，与快照和训练日志一致。脚本与两张阶段表已同步到本地及远程 A 目录；不含权重或原始数据。
+- 下一轮：跟踪其余公开对照集、完整15种子及集成，保持已有成功种子；确认 GPU 吞吐与磁盘余量，再由接续队列进入四模型 core。该阶段结果不代表全部43个数据集的复现结论。
+
+## 2026-12-22T12:44:15.557320+08:00 priority: adult
+
+- 目的：任务 A priority 实验。
+- 代码版本：b3bdcb4f922de93cae25f9f553a5f1d63ad984a4（分支 A）。
+- 命令：`/root/autodl-tmp/ML-tabm/paper/local/a-blackwell-env/bin/python results/A/scripts/run_a.py --phase priority --datasets churn california house adult diamond otto higgs-small --workers 2`。
+- 数据集 / 种子：adult；0–14。
+- GPU / 环境：{'torch': '2.7.1+cu128', 'cuda_runtime': '12.8', 'gpu': 'NVIDIA GeForce RTX 4090 D', 'capability': (8, 9)}。
+- 运行记录：`results/A/run_status_priority_20261222-124415-557320.json`。
+- mlp：completed；本次调用 631.5 秒；日志 `results/A/logs/mlp__adult.log`。
+- tabm：completed；本次调用 1484.1 秒；日志 `results/A/logs/tabm__adult.log`。
+- 指标来源：对应 course/A 输出的 report.json；本次调用耗时包含续跑检查，不能当作单模型训练时间。
+
+## 2026-12-22T12:44:15.557320+08:00 priority: california
+
+- 目的：任务 A priority 实验。
+- 代码版本：b3bdcb4f922de93cae25f9f553a5f1d63ad984a4（分支 A）。
+- 命令：`/root/autodl-tmp/ML-tabm/paper/local/a-blackwell-env/bin/python results/A/scripts/run_a.py --phase priority --datasets churn california house adult diamond otto higgs-small --workers 2`。
+- 数据集 / 种子：california；0–14。
+- GPU / 环境：{'torch': '2.7.1+cu128', 'cuda_runtime': '12.8', 'gpu': 'NVIDIA GeForce RTX 4090 D', 'capability': (8, 9)}。
+- 运行记录：`results/A/run_status_priority_20261222-124415-557320.json`。
+- mlp：completed；本次调用 718.8 秒；日志 `results/A/logs/mlp__california.log`。
+- tabm：completed；本次调用 1962.4 秒；日志 `results/A/logs/tabm__california.log`。
+- 指标来源：对应 course/A 输出的 report.json；本次调用耗时包含续跑检查，不能当作单模型训练时间。
+
+## 2026-12-22T12:44:15.557320+08:00 priority: otto
+
+- 目的：任务 A priority 实验。
+- 代码版本：b3bdcb4f922de93cae25f9f553a5f1d63ad984a4（分支 A）。
+- 命令：`/root/autodl-tmp/ML-tabm/paper/local/a-blackwell-env/bin/python results/A/scripts/run_a.py --phase priority --datasets churn california house adult diamond otto higgs-small --workers 2`。
+- 数据集 / 种子：otto；0–14。
+- GPU / 环境：{'torch': '2.7.1+cu128', 'cuda_runtime': '12.8', 'gpu': 'NVIDIA GeForce RTX 4090 D', 'capability': (8, 9)}。
+- 运行记录：`results/A/run_status_priority_20261222-124415-557320.json`。
+- mlp：completed；本次调用 632.8 秒；日志 `results/A/logs/mlp__otto.log`。
+- tabm：completed；本次调用 1711.9 秒；日志 `results/A/logs/tabm__otto.log`。
+- 指标来源：对应 course/A 输出的 report.json；本次调用耗时包含续跑检查，不能当作单模型训练时间。
+
 ## 2026-12-22 RTX4090D实例确认与远程部署
 
 - 目的：使用已租用实例启动任务A首批实验。
@@ -55,6 +173,7 @@
 - 部署：上传约17.6MB包，SHA256验证；在/root/autodl-tmp/ML-tabm安装A工作区；安装tmux；task-a会话后台执行autodl_bootstrap.sh，日志results/A/logs/bootstrap.log。
 - 当前状态：安装依赖进行中，尚未完成GPU预检或训练，不记录为实验成功。成功租用与部署开始的飞书通知已确认发送。
 - 2026-12-22 数据下载修复：服务器直连 Hugging Face 连接超时；`/etc/network_turbo` 明确输出平台已停止维护学术加速，未设置任何代理。AutoDL 官方文档列出的 `hf-mirror.com` 返回 HTTP 200，已在独立 `task-a-data` 会话下载公共归档。新增 `download_a_data.py`，按公开仓库 LFS 元数据的 1,034,147,840 字节与 SHA256 `d8038250c20a83f241bab822c32b71c622c032b8c25559e9ab26caeafca5385d` 校验后暂存解压七个首批公开集；校验和数据预检通过之前不计作实验完成。原 bootstrap 仍在安装 pinned 依赖，没有修改服务器上正在执行的脚本。
+
 
 ## 2026-12-22 昼夜实验监控与队列衔接
 
@@ -72,6 +191,7 @@
 - 2026-12-22 安装兼容性修正：服务器 pip 因 TensorBoard 的间接依赖 cryptography 与固定 typing-extensions 反复回溯。参考本机 40 次隔离短训练实际环境，将 cryptography 固定为 45.0.7；先复制 51 份已下载 wheel 到服务器 Git 忽略的 a-wheelhouse，再中断仅属于 A 环境的 pip 进程，保留 bootstrap_install_attempt1.log。旧 bootstrap 已退出后才同步修正并重启 task-a；模型、数据划分、优化器配置未修改。
 - 公开数据完整性：服务器 76 个公开数据/划分目录、711 个文件共 333,190,415 字节与已校验归档逐文件 SHA256 匹配，验证时间 2026-12-22T12:33:24+08:00；证据 results/A/logs/public_data_inventory.json。
 
+
 ## 2026-12-22 12:36 白天巡检：安装重试与衔接队列恢复
 
 - 目的：检查当前环境准备、训练进程、GPU 和备份；与 12:33 快照对照。
@@ -83,17 +203,6 @@
 
 - 安装收尾：PIP_FIND_LINKS 默认仍会优先选择索引中的相同版本，所以 setup_blackwell.sh 增加可选 A_WHEELHOUSE 离线安装；补齐 pycparser、cloudpickle、pyasn1、greenlet、oauthlib，失败尝试保留独立日志。最终 pip check 通过，七公开集完整 GPU 预检 errors=[]，Torch2.7.1+cu128/CUDA12.8/RTX4090D。California 的 MLP 单种子真实训练已启动；短跑和首批完成状态待后续实际报告确认。
 
-## 2026-12-22 12:44 巡检完成：首个真实种子与四组并发策略
-
-- 目的：恢复稳定的实验衔接，确认真实训练启动并提高后续单卡利用率。
-- 当前环境：现有 wheelhouse 修复已完成安装，GPU 预检通过；本轮复核离线依赖解析通过，保留已在运行的 task-a。科学模型、官方配置、数据划分和种子未改变。
-- 实际结果：california / mlp / seed 0 已完成，来源 paper/exp/course/A/mlp/california/0-evaluation/0/report.json 和 DONE；报告 val score -0.4902495423664484、test score -0.49621954396857787，模型训练 time 0:00:58.619564。单种子结果不是 15 种子均值；没有使用测试集调参。
-- 当前训练（12:43:55 快照）：california / tabm / seed 0 有真实 official_worker 进程，未完成；GPU 三次 10%、12%、12%，显存 2339MiB，35°C；空闲磁盘约 41.64GiB，完成产物校验无错误。
-- 调整：supervise_a.py 改为在 bootstrap 中断后的进程空档保持 waiting_for_pipeline_recovery，等待修复；不会自行重复启动失败的 bootstrap。真实日志已确认从 recovery 转回 waiting_for_existing_pipeline。
-- 调整：run_a.py 在至少五种子队列启动时读取 results/A/logs/monitor_workers.txt，值已设为 4，明确打印策略覆盖；单种子校验保持原并发。真实 dry-run 输出 14 model configs、7 dataset groups、15 seeds、4 concurrent groups，下一次 priority 与后续 core 生效；当前 TabM 单种子没有被中断。
-- 验证：修改脚本编译通过，接续队列有真实存活进程；已有种子继续受完成文件校验及全队列进程锁保护。
-- 备份：evidence-20261222-124359.tar.gz，319629 字节；含当前首个报告、配置、日志和监控代码，不含模型权重、数据集及预测数组。
-- 下一轮：检查四组 priority 是否实际启动、种子增量与吞吐；若 OOM 或 CPU/RAM 饱和则降低下一次启动的并发，优先完成 7 个公开对照集的 MLP/TabM 15 种子和五模型集成，再接续 core。
 
 ## 2026-12-22 California 验证完成与首批正式启动
 
@@ -106,22 +215,12 @@
 - 2026-12-22T12:46:07+08:00 快照：27个种子已完成，artifact_errors=[]；GPU瞬时利用率91%、显存2913MiB；数据盘空闲41.06GiB。这是单次采样，不能代表平均效率。
 - 首批结论：训练已实际启动，尚未完成210次训练或正式统计。sberbank-housing/ecom-offers数据仍待组内提供。已发送并确认飞书启动通知。后续 task-a-plan 等首批成功完成再运行现有数据的 core；到2026-12-23 12:00停止后续队列，实例到期2026-12-23 12:10:21，禁止转按量。
 
-## 2026-12-22 13:00 巡检：首批两组完整对照与GPU高利用率
-
-- 目的：对照上一轮快照检查进度、资源和验证指标，保存可复查的小型阶段结果。
-- 快照时间：12:59:47 +08:00；完成种子由上一轮 1 增至 110，首批计划为 14 份模型配置 × 15 种子 = 210 次训练；无完成产物错误。
-- 完成组：MLP 的 adult、california、churn、house，以及 TabM 的 churn、house，均已完成 15 种子，每组有三份五模型集成报告。churn 和 house 的两个模型对照已完整；总计 6 个完成的模型-数据集组、18 份集成报告。
-- 在跑组：MLP diamond、MLP otto、TabM adult、TabM california 有四个真实 official_worker 进程；日志持续推进，指标有限，未发现 OOM、NaN 或终止报错。
-- 资源：GPU 三次 99%、98%、98%，显存 13575MiB/24564MiB，44–45°C；实例 RAM 约 15.34GiB/62GiB，CPU 上限 16 核、四个训练进程各约占一核；空闲磁盘 40.27GiB。维持四组并发，后续 core 仍等待首批成功完成。
-- 评估警告核实：Otto 的概率和警告来自 float32 预测；实际 seed 0 的 test 预测全为有限概率，范围 0–1，最大概率和误差 2.384185791015625e-7。当前固定 sklearn1.3.1 评估完成，原官方评估逻辑保持不变。
-- 整理工具：新增 summarize_a_progress.py，只读取证据归档中有 DONE 的实际报告；输出 progress_results.csv（明确标记部分完成和种子数）与 completed_results.csv（15 种子完成组），均值、样本标准差、集成指标、报告训练时间及参数量均可追溯到归档。
-- 验证与备份：evidence-20261222-125951.tar.gz，846465 字节；汇总实际得到 110 份种子报告、6 个完成组和18份集成报告，与快照和训练日志一致。脚本与两张阶段表已同步到本地及远程 A 目录；不含权重或原始数据。
-- 下一轮：跟踪其余公开对照集、完整15种子及集成，保持已有成功种子；确认 GPU 吞吐与磁盘余量，再由接续队列进入四模型 core。该阶段结果不代表全部43个数据集的复现结论。
 
 ## 2026-12-22 保存已有巡检工具与阶段快照
 
 - 完成内容：保存先前监控会话创建的检查脚本、归档汇总脚本与110种子阶段快照，保持其已有结果。
 - 来源：13:00巡检记录及evidence-20261222-125951.tar.gz；此提交不表示当前总进度或全任务完成。
+
 
 ## 2026-12-22 自动阶段汇总与细粒度提交程序
 
@@ -130,6 +229,7 @@
 - 验证：临时真实Git仓库24次细粒度提交通过；重复/并发不重复提交、NaN拒绝、权重排除、外部暂存保留。
 - 状态：程序已验证，部署与实际运行提交将在后续日志中核实。
 
+
 ## 2026-12-22 同步组长A分支新统计规范
 
 - 完成内容：合并origin/A（80b28162d）公共汇总与main43口径更新；官方训练源码不变。
@@ -137,9 +237,18 @@
 - 快照记录纠正：3114797c9提交正文引用了13:00旧快照，实际纳入表格来自evidence-20261222-133219.tar.gz，包含178种子、10个15种子完整组、30个集成报告；以该提交内CSV和归档为准。
 - 验证：更新后的临时Git完整测试已重新运行；服务器部署尚待下条实证记录。
 
+
 ## 2026-12-22 自动发布与运行约定
 
 - 完成内容：publish_a.py通过本机独立bare缓存拉取服务器A并正常推送GitHub，网络失败重试、拒绝强推/分叉，不覆盖本机巡检修改。
 - 文档：AUTO_COMMIT.md和EXPERIMENT_MONITOR.md明确后台进程、细粒度提交、白名单、最终备份及两端状态检查。
 - 网络验证：直连GitHub超时；通过既有127.0.0.1:7897代理成功读取并fetch组长A分支，后续发布使用该代理。
 - 状态：准备部署到正在训练的服务器，不需要中断训练；实际提交和推送将在部署后核验。
+
+## 2026-12-22T13:38:05+08:00 mlp / adult / seed 0 完成
+
+- 阶段：0-evaluation；模型：mlp；数据集/划分：adult；seed 0。
+- 实际验证 score=0.8587440503608168；test score=0.8555985504575886。
+- 报告秒数=38.29968；参数量=525602；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/mlp/adult/0-evaluation/0/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
