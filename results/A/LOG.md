@@ -2241,3 +2241,23 @@
 - 发布成功：2026-12-22T13:43:50+08:00，本机published_head=90a2d314dcd5b06f9de1cafc034788bb6ec2d1c2，GitHub origin/A正常push成功；先前403已解决。
 - 白名单验证：新增结果路径只属于results/A和paper/exp/course/A，不含模型权重、预测、数据集或local凭据。
 - 限制：本机保持唤醒、联网和代理可用，发布失败重试；服务器训练/提交独立运行。未到位TabReD和未完成实验继续标记未完成；并行报告时间不可用于独占训练效率比较。
+
+## 2026-12-22T12:44:15.557320+08:00 priority: diamond
+
+- 目的：任务 A priority 实验。
+- 代码版本：b3bdcb4f922de93cae25f9f553a5f1d63ad984a4（分支 A）。
+- 命令：`/root/autodl-tmp/ML-tabm/paper/local/a-blackwell-env/bin/python results/A/scripts/run_a.py --phase priority --datasets churn california house adult diamond otto higgs-small --workers 2`。
+- 数据集 / 种子：diamond；0–14。
+- GPU / 环境：{'torch': '2.7.1+cu128', 'cuda_runtime': '12.8', 'gpu': 'NVIDIA GeForce RTX 4090 D', 'capability': (8, 9)}。
+- 运行记录：`results/A/run_status_priority_20261222-124415-557320.json`。
+- mlp：completed；本次调用 864.8 秒；日志 `results/A/logs/mlp__diamond.log`。
+- tabm：completed；本次调用 2464.8 秒；日志 `results/A/logs/tabm__diamond.log`。
+- 指标来源：对应 course/A 输出的 report.json；本次调用耗时包含续跑检查，不能当作单模型训练时间。
+
+## 2026-12-22T13:45:11+08:00 mlp / higgs-small / seed 11 完成
+
+- 阶段：0-evaluation；模型：mlp；数据集/划分：higgs-small；seed 11。
+- 实际验证 score=0.7309408465068843；test score=0.7226415094339622。
+- 报告秒数=172.80233900000002；参数量=231202；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/mlp/higgs-small/0-evaluation/11/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
