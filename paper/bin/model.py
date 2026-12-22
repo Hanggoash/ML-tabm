@@ -26,6 +26,7 @@ if __name__ == '__main__':
     del _cwd
 
 import lib
+import lib.d_log
 import lib.data
 import lib.deep
 import lib.env
@@ -290,6 +291,7 @@ class Config(TypedDict):
     n_epochs: int
     gradient_clipping_norm: NotRequired[float]
     parameter_statistics: NotRequired[bool]
+    d_log: NotRequired[KWArgs]  # 课程拓展二：梯度日志，见 lib/d_log.py；默认关闭
     # NOTE
     # Please, read these notes before using AMP and/or `torch.compile`.
     #
@@ -569,6 +571,21 @@ def main(
         lib.dump_report(output, report)
         lib.backup_output(output)
 
+    d_logger = None
+    if 'd_log' in config:
+        assert share_training_batches and config['model'].get('k') is not None
+        d_logger = lib.d_log.DLogger(
+            output,
+            model,
+            dataset.data,
+            dataset.task.is_regression,
+            gradient_clipping_norm,
+            **config['d_log'],
+        )
+        d_logger.on_epoch(
+            0, 0, dataset.task.labels, evaluate(['val', 'test'], eval_batch_size)[2]
+        )
+
     print()
     timer.run()
     while config['n_epochs'] == -1 or step // epoch_size < config['n_epochs']:
@@ -596,7 +613,10 @@ def main(
         )
         for batch_idx in tqdm(batches, desc=f'Epoch {step // epoch_size} Step {step}'):
             optimizer.zero_grad()
-            loss = loss_fn(apply_model('train', batch_idx), Y_train[batch_idx])
+            y_pred = apply_model('train', batch_idx)
+            loss = loss_fn(y_pred, Y_train[batch_idx])
+            if d_logger is not None:
+                d_logger.after_forward(y_pred, Y_train[batch_idx])
             if grad_scaler is None:
                 loss.backward()
             else:
@@ -610,26 +630,35 @@ def main(
                     writer.add_scalars(k, v, step, timer.elapsed())
                     del k, v
 
+            grad_norm = math.nan
             if gradient_clipping_norm is not None:
                 if grad_scaler is not None:
                     grad_scaler.unscale_(optimizer)
-                nn.utils.clip_grad.clip_grad_norm_(
+                grad_norm = nn.utils.clip_grad.clip_grad_norm_(
                     model.parameters(), gradient_clipping_norm
                 )
+            if d_logger is not None:
+                d_logger.before_step(step)
             if grad_scaler is None:
                 optimizer.step()
             else:
                 grad_scaler.step(optimizer)
                 grad_scaler.update()
+            if d_logger is not None:
+                d_logger.after_step(grad_norm, optimizer)
 
             step += 1
             epoch_losses.append(loss.detach())
 
         epoch_losses = torch.stack(epoch_losses).tolist()
         mean_loss = statistics.mean(epoch_losses)
-        metrics, predictions, _, eval_batch_size = evaluate(
+        metrics, predictions, head_predictions, eval_batch_size = evaluate(
             ['val', 'test'], eval_batch_size
         )
+        if d_logger is not None:
+            d_logger.on_epoch(
+                step // epoch_size, step, dataset.task.labels, head_predictions
+            )
 
         training_log.append(
             {'epoch-losses': epoch_losses, 'metrics': metrics, 'time': timer.elapsed()}
@@ -664,6 +693,9 @@ def main(
     report['metrics'], predictions, head_predictions, _ = evaluate(
         ['train', 'val', 'test'], eval_batch_size
     )
+    if d_logger is not None:
+        d_logger.flush()
+        d_logger.save_heads(output / 'head_predictions.npz', head_predictions)
     report['chunk_size'] = chunk_size
     report['eval_batch_size'] = eval_batch_size
     lib.dump_predictions(output, predictions)
