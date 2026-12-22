@@ -28,7 +28,7 @@ TabM 用一个模型高效模拟 $k$ 个 MLP 组成的集成（默认 $k=32$）�
 | B | [`B`](https://github.com/Hanggoash/ML-tabm/tree/B) | **参数实验：规模与容量** | 研究集成规模 $k$ 与网络宽度、深度对性能的影响，分析子模型质量，对比共享权重的 TabM 与独立集成（MLP×k、TabM<sub>packed</sub>），以及计算开销。 |
 | C | [`C`](https://github.com/Hanggoash/ML-tabm/tree/C) | **参数实验：初始化与多样性** | 适配器消融（TabM<sub>naive</sub>、TabM<sub>bad</sub>、TabM<sub>mini</sub>、TabM），研究初始化分布与扰动幅度，拆分子模型多样性的来源（初始化、训练批次、dropout），并分析训练动态与死神经元。 |
 | D | [`D`](https://github.com/Hanggoash/ML-tabm/tree/D) | **拓展一** | 原论文未涉及的拓展研究（方向待定）。 |
-| E | [`E`](https://github.com/Hanggoash/ML-tabm/tree/E) | **拓展二** | 原论文未涉及的拓展研究（方向待定）。 |
+| E | [`E`](https://github.com/Hanggoash/ML-tabm/tree/E) | **拓展二：训练损失中 $D$ 的作用** | TabM 推理时使用子模型的平均预测，训练时优化的却是各子模型损失的平均值。将训练损失分解为 $L_{\mathrm{ind}} = L_{\mathrm{col}} + D$，其中 $L_{\mathrm{col}}$ 是平均预测的损失，$D$ 反映子模型之间的差异。从梯度与参数更新、训练过程和预测性能三方面，研究 $D$ 对共享参数、子模型和集成预测的影响。 |
 
 各成员在自己编号的分支上工作，结果整理在 `results/<编号>/`。分支、目录、日志与提交的具体规范见 **[AGENTS.md](AGENTS.md)**。
 
