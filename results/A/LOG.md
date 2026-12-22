@@ -1924,3 +1924,11 @@
 - 报告秒数=29.720558；参数量=2848032；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/tabm/house/0-evaluation/9/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:40:39+08:00 tabm / house / seed 10 完成
+
+- 阶段：0-evaluation；模型：tabm；数据集/划分：house；seed 10。
+- 实际验证 score=-27309.45975298669；test score=-29947.546677482613。
+- 报告秒数=36.276474；参数量=2848032；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/tabm/house/0-evaluation/10/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
