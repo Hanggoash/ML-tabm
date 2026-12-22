@@ -2092,3 +2092,11 @@
 - 报告秒数=122.76243；参数量=2530128；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/tabm/otto/0-evaluation/10/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:40:55+08:00 tabm / otto / seed 11 完成
+
+- 阶段：0-evaluation；模型：tabm；数据集/划分：otto；seed 11。
+- 实际验证 score=0.8273911726088274；test score=0.8278118939883645。
+- 报告秒数=78.476861；参数量=2530128；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/tabm/otto/0-evaluation/11/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
