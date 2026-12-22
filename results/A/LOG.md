@@ -1420,3 +1420,11 @@
 - 五模型集成组数=0；集成均值=。
 - 平均每种子报告秒数=97.65497673333334（report.time；并行队列，不可用于效率对比）。
 - 来源：paper/exp/course/A/tabm/adult；汇总：results/A/stages/models/tabm/adult/seeds.csv。
+
+## 2026-12-22T13:39:52+08:00 ensemble 模型汇总完成
+
+- 模型/数据集：tabm / adult；15种子全部完成。
+- test score均值=0.8573879573326781；样本标准差=0.000675979747360087。
+- 五模型集成组数=3；集成均值=0.8581577708166984。
+- 平均每种子报告秒数=97.65497673333334（report.time；并行队列，不可用于效率对比）。
+- 来源：paper/exp/course/A/tabm/adult；汇总：results/A/stages/models/tabm/adult/ensemble.csv。
