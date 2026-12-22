@@ -2225,3 +2225,9 @@
 - 报告秒数=170.630722；参数量=509760；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/tabm/diamond/0-evaluation/13/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:42:38+08:00 更新阶段数据总表
+
+- 实际已完成种子=190；15种子完整模型/数据集=11；集成组=33。
+- auto_progress_results.csv 保留partial；main_results.csv仅列15种子完整组，集成完成数单列。
+- 不计算未完成全任务的排名或论文复现结论。
