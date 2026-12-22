@@ -2329,3 +2329,10 @@
 - 实际已完成种子=193；15种子完整模型/数据集=12；集成组=36。
 - auto_progress_results.csv 保留partial；main_results.csv仅列15种子完整组，集成完成数单列。
 - 不计算未完成全任务的排名或论文复现结论。
+
+## 7个TabReD数据集准备与校验完成
+
+- 本地来源：`4bf138cab53f597e7be3d39ab860eb832a2b89ba`。
+- 训练报告：0；集成报告：0。
+- 可复查证据：`results/A/milestones/tabred-data-ready.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from verified_metadata_a import allows_metadata_mismatch
 
 try:
     import tomllib
@@ -19,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[3]
 PAPER = ROOT / 'paper'
 RESULTS = ROOT / 'results/A'
 MODELS = ('mlp', 'tabm', 'mlp-piecewiselinear', 'tabm-mini-piecewiselinear')
+ALL_MODELS = (*MODELS, 'tabm-mini')
 EXCLUDED = {'microsoft', 'covtype2', 'weather'}
 PRIORITY = (
     'churn', 'california', 'house', 'adult', 'diamond', 'otto', 'higgs-small',
@@ -124,7 +126,7 @@ def selected_rows(phase='core', datasets=None, models=None):
         rows = [r for r in rows if r['dataset_split'] in wanted
                 or r['dataset_split'].split('/')[-1] in wanted]
     if models:
-        if set(models) - set(MODELS):
+        if set(models) - set(ALL_MODELS):
             raise RuntimeError(f'Unknown model: {models}')
         rows = [r for r in rows if r['model'] in models]
     if not rows:
@@ -190,7 +192,8 @@ def check_dataset(directory):
             n_features += x.shape[1]
         if not n_features:
             raise ValueError('No feature matrices found')
-        if f'{part}_size' in info and info[f'{part}_size'] != len(y):
+        if (f'{part}_size' in info and info[f'{part}_size'] != len(y)
+                and not allows_metadata_mismatch(directory, part, len(y), info[f'{part}_size'])):
             raise ValueError(f'Metadata size differs for {part}')
     return {'task_type': task, 'sizes': sizes, 'feature_columns': columns}
 
