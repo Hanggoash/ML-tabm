@@ -228,6 +228,8 @@ def compare(
     }.get(datasets)
     if selected is None:
         selected = set(datasets.split(','))
+    if datasets == 'main43' and len(selected) != 43:
+        problems.append(f'main43 应有 43 个数据集，只找到 {len(selected)} 个')
 
     for item in fallbacks or []:
         target, source, _ = load_model(item, n_seeds)
