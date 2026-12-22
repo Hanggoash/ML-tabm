@@ -732,3 +732,11 @@
 - 报告秒数=76.06366；参数量=39937；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/mlp/diamond/0-evaluation/0/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:38:49+08:00 mlp / diamond / seed 1 完成
+
+- 阶段：0-evaluation；模型：mlp；数据集/划分：diamond；seed 1。
+- 实际验证 score=-0.13880154765838643；test score=-0.13974874401978266。
+- 报告秒数=63.21625；参数量=39937；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/mlp/diamond/0-evaluation/1/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
