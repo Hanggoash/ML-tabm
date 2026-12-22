@@ -9,8 +9,8 @@ import json
 import math
 import os
 from pathlib import Path
-import statistics
 import subprocess
+import sys
 import tempfile
 import time
 try:
@@ -18,17 +18,18 @@ try:
 except ImportError:
     import tomli as tomllib
 
-from summarize_a_progress import seconds
-
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT/'paper/tools'))
+from course_metrics import mean_std, _seconds as seconds
+
 MAX_BYTES = 10_000_000
 FIELDS = ['model', 'dataset_split', 'status', 'n_seeds_completed',
           'n_five_model_ensemble_reports', 'mean_validation_score',
           'mean_test_score', 'sample_std_test_score', 'mean_test_rmse',
           'mean_test_accuracy', 'mean_test_roc_auc',
           'mean_five_model_ensemble_test_score', 'sample_std_ensemble_test_score',
-          'mean_seed_training_seconds', 'total_seed_training_seconds',
-          'n_parameters', 'report_directory']
+          'mean_seed_report_seconds', 'total_seed_report_seconds',
+          'n_parameters', 'timing_context', 'report_directory']
 
 
 def git(root, *args, env=None, check=True):
@@ -65,11 +66,11 @@ def metric(report, split, key):
 
 def average(values):
     values = [value for value in values if value is not None]
-    return statistics.mean(values) if values else ''
+    return mean_std(values)[0] if values else ''
 
 
 def std(values):
-    return statistics.stdev(values) if len(values) > 1 else ''
+    return mean_std(values)[1] if len(values) > 1 else ''
 
 
 class Recorder:
@@ -169,6 +170,8 @@ class Recorder:
                 report = json.loads(path.read_text())
                 if metric(report, 'test', 'score') is None or metric(report, 'val', 'score') is None:
                     raise ValueError('Missing validation/test score')
+                if not {'rmse', 'accuracy'} & report['metrics']['test'].keys():
+                    raise ValueError('Missing valid primary metric; failed prediction reports are excluded')
                 config = report['config']
                 if config['data']['path'] != f'data/{dataset}':
                     raise ValueError('Report dataset does not match output directory')
@@ -207,6 +210,7 @@ class Recorder:
             average(ensemble_scores), std(ensemble_scores), average(times),
             sum(v for v in times if v is not None) if any(v is not None for v in times) else '',
             next(iter(parameters)) if len(parameters) == 1 and None not in parameters else '',
+            'parallel_queue_not_exclusive_benchmark',
             f'paper/exp/course/A/{model}/{dataset}']))
 
     def run(self):
@@ -229,7 +233,7 @@ class Recorder:
                                'test_rmse': metric(report, 'test', 'rmse'),
                                'test_accuracy': metric(report, 'test', 'accuracy'),
                                'test_roc_auc': metric(report, 'test', 'roc-auc'),
-                               'training_seconds': seconds(report.get('time')),
+                               'report_seconds': seconds(report.get('time')),
                                'n_parameters': report.get('n_parameters'), 'source': self.relative(path)}
                         atomic(record, csv_text([row], list(row)))
                         files = [path, path.with_name('DONE'), record]
@@ -241,7 +245,7 @@ class Recorder:
                         if any(self.changed(p) for p in files):
                             body = (f'- 阶段：{stage}；模型：{model}；数据集/划分：{dataset}；{label}。\n'
                                     f'- 实际验证 score={row["validation_score"]}；test score={row["test_score"]}。\n'
-                                    f'- 报告训练秒数={row["training_seconds"]}；参数量={row["n_parameters"]}。\n'
+                                    f'- 报告秒数={row["report_seconds"]}；参数量={row["n_parameters"]}；并行队列耗时不能作独占训练效率对比。\n'
                                     f'- 来源：{row["source"]} 与同目录 DONE；本次提交仅此运行及其配置/汇总。\n'
                                     '- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。')
                             files.append(self.log(f'{model} / {dataset} / {label} 完成', body))
@@ -259,7 +263,7 @@ class Recorder:
                             body = (f'- 模型/数据集：{model} / {dataset}；15种子全部完成。\n'
                                     f'- test score均值={selected_row["mean_test_score"]}；样本标准差={selected_row["sample_std_test_score"]}。\n'
                                     f'- 五模型集成组数={selected_row["n_five_model_ensemble_reports"]}；集成均值={selected_row["mean_five_model_ensemble_test_score"]}。\n'
-                                    f'- 平均每种子训练秒数={selected_row["mean_seed_training_seconds"]}（report.time；不是续跑墙钟时间）。\n'
+                                    f'- 平均每种子报告秒数={selected_row["mean_seed_report_seconds"]}（report.time；并行队列，不可用于效率对比）。\n'
                                     f'- 来源：{selected_row["report_directory"]}；汇总：{self.relative(summary)}。')
                             log = self.log(f'{variant} 模型汇总完成', body)
                             commits.append(self.commit([summary, log], f'[A] result: summarize {model} on {dataset}, {variant}', body))

@@ -56,7 +56,7 @@ def main():
             output = ensemble/str(index)
             output.mkdir(parents=True)
             report = {'config': {'seeds': list(range(index*5, index*5+5)), 'data': {'path': 'data/california'}},
-                      'metrics': {'val': {'score': -0.45}, 'test': {'score': -0.39}}}
+                      'metrics': {'val': {'score': -0.45}, 'test': {'score': -0.39, 'rmse': 0.39}}}
             (output/'report.json').write_text(json.dumps(report))
             (output/'DONE').touch()
         (root/'paper/data/california').mkdir(parents=True)
@@ -71,7 +71,7 @@ def main():
         assert (results/'stages/phases/core.csv').is_file()
         with (results/'main_results.csv').open() as stream:
             row = next(csv.DictReader(stream))
-        assert row['status'] == 'completed' and float(row['mean_seed_training_seconds']) == 10.5
+        assert row['status'] == 'completed' and float(row['mean_seed_report_seconds']) == 10.5
         tracked = git(root, 'ls-tree', '-r', '--name-only', 'HEAD').stdout
         assert 'model.pt' not in tracked and 'paper/local/' not in tracked
         assert git(root, 'diff', '--cached', '--name-only').stdout.strip() == 'unrelated.txt'
