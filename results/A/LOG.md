@@ -1108,3 +1108,11 @@
 - 五模型集成组数=3；集成均值=-30803.86872611734。
 - 平均每种子报告秒数=14.220589933333333（report.time；并行队列，不可用于效率对比）。
 - 来源：paper/exp/course/A/mlp/house；汇总：results/A/stages/models/mlp/house/ensemble.csv。
+
+## 2026-12-22T13:39:24+08:00 mlp / otto / seed 0 完成
+
+- 阶段：0-evaluation；模型：mlp；数据集/划分：otto；seed 0。
+- 实际验证 score=0.8202201797798202；test score=0.8188429217840982。
+- 报告秒数=49.670087；参数量=723209；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/mlp/otto/0-evaluation/0/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
