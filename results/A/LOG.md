@@ -972,3 +972,11 @@
 - 报告秒数=14.871764；参数量=735217；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/mlp/house/0-evaluation/2/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:39:11+08:00 mlp / house / seed 3 完成
+
+- 阶段：0-evaluation；模型：mlp；数据集/划分：house；seed 3。
+- 实际验证 score=-28636.70036858297；test score=-31375.611420337293。
+- 报告秒数=12.201903；参数量=735217；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/mlp/house/0-evaluation/3/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
