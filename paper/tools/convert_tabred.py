@@ -41,6 +41,9 @@ KEYS = {'x_num': 'X_num', 'x_bin': 'X_bin', 'x_cat': 'X_cat', 'y': 'Y'}
 
 # Table 5 of the TabM paper: (#train, #val, #test, #num, #bin, #cat).
 # Used only for sanity checks of the default split.
+# NOTE: for weather, the paper prints #train = 106764 (the same as Black Friday in
+# Table 4), which looks like a typo: the official reports in exp/*/tabred/weather have
+# epoch_size = 333 = ceil(340596 / 1024), i.e. the authors used 340596 objects.
 PAPER_TABLE_5 = {
     'sberbank-housing': (18847, 4827, 4647, 365, 17, 10),
     'ecom-offers': (109341, 24261, 26455, 113, 6, 0),
@@ -49,7 +52,7 @@ PAPER_TABLE_5 = {
     'cooking-time': (227087, 51251, 41648, 186, 3, 3),
     'homecredit-default': (267645, 58018, 56001, 612, 2, 82),
     'delivery-eta': (279415, 34174, 36927, 221, 1, 1),
-    'weather': (106764, 42359, 40840, 100, 3, 0),
+    'weather': (340596, 42359, 40840, 100, 3, 0),
 }
 
 
@@ -112,9 +115,9 @@ def convert_one(src: Path, dst_root: Path, split: str, force: bool) -> None:
             info['n_cat_features'],
         )
         if got != PAPER_TABLE_5[name]:
-            print(f'    WARNING: differs from Table 5 of the paper: {got} vs {PAPER_TABLE_5[name]}')
+            print(f'    WARNING: sizes differ from the paper: {got} vs {PAPER_TABLE_5[name]}')
         else:
-            print('    OK: matches Table 5 of the paper')
+            print('    OK: sizes match the ones used in the paper')
     print()
 
 
