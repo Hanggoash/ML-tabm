@@ -1572,3 +1572,11 @@
 - 报告秒数=None；参数量=None；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/tabm/california/0-ensemble-5/2/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:40:06+08:00 seeds 模型汇总完成
+
+- 模型/数据集：tabm / california；15种子全部完成。
+- test score均值=-0.44243211916724384；样本标准差=0.0016040411384631028。
+- 五模型集成组数=0；集成均值=。
+- 平均每种子报告秒数=137.37715666666668（report.time；并行队列，不可用于效率对比）。
+- 来源：paper/exp/course/A/tabm/california；汇总：results/A/stages/models/tabm/california/seeds.csv。
