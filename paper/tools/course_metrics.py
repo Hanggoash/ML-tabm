@@ -230,11 +230,10 @@ def compare(
         selected = set(datasets.split(','))
 
     for item in fallbacks or []:
-        target, _, source = item.partition('=')
-        for d in sorted(selected - data[target].keys()):
-            if d in data[source]:
-                print(f'[替代] {target} 缺 {d}，使用 {source} 的结果')
-                data[target][d] = data[source][d]
+        target, source, _ = load_model(item, n_seeds)
+        for d in sorted((selected - data[target].keys()) & source.keys()):
+            print(f'[替代] {target} 缺 {d}，使用 {item.partition("=")[2]} 的结果')
+            data[target][d] = source[d]
 
     for m, runs in data.items():
         for d in sorted(selected - runs.keys()):
@@ -310,7 +309,7 @@ def check() -> None:
     # Mercedes 没有数值特征，因此没有 TabM†mini 的官方结果；论文以 TabM_mini 代替。
     _, _, overall = compare(
         [f'{m}=exp/{m}' for m in paper], 'mlp',
-        fallbacks=['tabm-mini-piecewiselinear=tabm-mini'],
+        fallbacks=['tabm-mini-piecewiselinear=exp/tabm-mini'],
     )  # fmt: skip
     print_overall(overall)
     wrong = [
@@ -331,7 +330,7 @@ def main() -> None:
     p.add_argument('--baseline', default='mlp')
     p.add_argument('--datasets', default='all', help='all / main43 / common9 / 逗号分隔的名称')
     p.add_argument('--seeds', type=int, default=15, help='使用种子 0..N-1，对所有模型相同')
-    p.add_argument('--fallback', action='append', metavar='模型=替代模型')
+    p.add_argument('--fallback', action='append', metavar='模型=替代目录')
     p.add_argument('--allow-missing', action='store_true')
     p.add_argument('--out-dir', type=Path)
     args = parser.parse_args()
