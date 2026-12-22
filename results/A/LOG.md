@@ -1148,3 +1148,11 @@
 - 报告秒数=33.003353；参数量=723209；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/mlp/otto/0-evaluation/4/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:39:27+08:00 mlp / otto / seed 5 完成
+
+- 阶段：0-evaluation；模型：mlp；数据集/划分：otto；seed 5。
+- 实际验证 score=0.8218361781638218；test score=0.8203781512605042。
+- 报告秒数=51.433481；参数量=723209；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/mlp/otto/0-evaluation/5/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
