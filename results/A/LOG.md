@@ -564,3 +564,11 @@
 - 五模型集成组数=3；集成均值=-0.4914265185559329。
 - 平均每种子报告秒数=51.1984234（report.time；并行队列，不可用于效率对比）。
 - 来源：paper/exp/course/A/mlp/california；汇总：results/A/stages/models/mlp/california/ensemble.csv。
+
+## 2026-12-22T13:38:33+08:00 mlp / churn / seed 0 完成
+
+- 阶段：0-evaluation；模型：mlp；数据集/划分：churn；seed 0。
+- 实际验证 score=0.858125；test score=0.8515。
+- 报告秒数=6.686536；参数量=2845570；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/mlp/churn/0-evaluation/0/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
