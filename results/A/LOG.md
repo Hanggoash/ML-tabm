@@ -1492,3 +1492,11 @@
 - 报告秒数=114.35788600000001；参数量=438688；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/tabm/california/0-evaluation/7/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:39:58+08:00 tabm / california / seed 8 完成
+
+- 阶段：0-evaluation；模型：tabm；数据集/划分：california；seed 8。
+- 实际验证 score=-0.4452289369046535；test score=-0.443598476920854。
+- 报告秒数=117.895572；参数量=438688；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/tabm/california/0-evaluation/8/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
