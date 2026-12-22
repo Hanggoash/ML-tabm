@@ -2364,3 +2364,10 @@
 - 训练报告：270；集成报告：54。
 - 可复查证据：`results/A/milestones/declared-common9-baselines.json`。
 - 本地细粒度历史保留，GitHub以里程碑组织新增提交。
+
+## common9-ensemble5 对比汇总完成：9个数据集、4个模型
+
+- 本地来源：`4bf138cab53f597e7be3d39ab860eb832a2b89ba`。
+- 训练报告：540；集成报告：108。
+- 可复查证据：`results/A/milestones/declared-common9-ensemble5.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。
