@@ -1284,3 +1284,11 @@
 - 报告秒数=53.917101；参数量=478400；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/tabm/adult/0-evaluation/1/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:39:40+08:00 tabm / adult / seed 2 完成
+
+- 阶段：0-evaluation；模型：tabm；数据集/划分：adult；seed 2。
+- 实际验证 score=0.862582527253186；test score=0.8559670781893004。
+- 报告秒数=124.825807；参数量=478400；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/tabm/adult/0-evaluation/2/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
