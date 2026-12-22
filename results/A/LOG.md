@@ -1996,3 +1996,11 @@
 - 五模型集成组数=0；集成均值=。
 - 平均每种子报告秒数=31.98530806666667（report.time；并行队列，不可用于效率对比）。
 - 来源：paper/exp/course/A/tabm/house；汇总：results/A/stages/models/tabm/house/seeds.csv。
+
+## 2026-12-22T13:40:46+08:00 ensemble 模型汇总完成
+
+- 模型/数据集：tabm / house；15种子全部完成。
+- test score均值=-30142.447486533754；样本标准差=180.32922735212978。
+- 五模型集成组数=3；集成均值=-29989.45252516573。
+- 平均每种子报告秒数=31.98530806666667（report.time；并行队列，不可用于效率对比）。
+- 来源：paper/exp/course/A/tabm/house；汇总：results/A/stages/models/tabm/house/ensemble.csv。
