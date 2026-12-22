@@ -21,6 +21,7 @@
 - **不要直接向 `main` 提交或推送。** `main` 只放公共内容：本文件、README、公共脚本和数据转换工具。
 - 公共内容的修改由组长合入 `main`，然后各人执行 `git merge main` 同步到自己的分支。
 - 不要改动、删除或强推（`push --force`）别人的分支。
+- 本文中的**组长**指仓库所有者（GitHub 账号 `Hanggoash`），负责合入 `main`、分发数据和最终汇总。
 
 > **给 agent 的说明：** 如果当前分支不是 A–E 之一，或与用户声明的编号不一致，先停下来问用户，不要自行切换分支或创建新分支。不要修改 `results/` 下其他编号的文件夹。
 
@@ -65,7 +66,7 @@ ML-tabm/
 
 - 目的：验证 k 对 TabM 性能的影响
 - 代码版本：<commit hash>（分支 B）
-- 命令：`python bin/evaluate.py exp/course/B/k-sweep/k=8/california/0-evaluation`
+- 命令：`python bin/evaluate.py exp/course/B/k-sweep/k=8/california/0-evaluation --function bin.model.main --n_seeds 5`
 - 配置：exp/course/B/k-sweep/...（相对 paper/ 的路径）
 - 数据集 / 种子：california, adult / 种子 0–4
 - 硬件与耗时：1× RTX 4090，约 1.5 h
@@ -103,7 +104,7 @@ ML-tabm/
 ```
 [B] exp: k ∈ {1,2,4,8,16,32,64} on california, 5 seeds
 
-命令: python bin/evaluate.py exp/course/B/k-sweep/k=*/california/0-evaluation
+命令: 对每个 k 运行 python bin/evaluate.py exp/course/B/k-sweep/k=<k>/california/0-evaluation --function bin.model.main --n_seeds 5
 结果: k=32 RMSE <均值>±<标准差>；详见 results/B/LOG.md
 ```
 
@@ -152,9 +153,9 @@ ML-tabm/
 
   - 官方的 `tools/prepare_tabred.py` 只适用于旧版下载格式，新版请用 `tools/convert_tabred.py`。
   - 这个转换脚本已核对过：
-    - 7 个数据集的样本数、特征数与论文表 5 一致；
+    - 7 个数据集的样本数、特征数与论文表 5 完全一致；
     - 在 `sberbank-housing`、`ecom-offers` 上训练 2 轮，结果已与官方 TabM 一致；
-    - `weather` 的训练集是 340,596 条，而论文为 106,764 条，脚本会给出警告。该数据集不在我们的计划内。
+    - `weather` 的训练集是 340,596 条，论文表 5 写的是 106,764 条，应为论文笔误：官方 `report.json` 的 `epoch_size` 是 333，正好等于 340,596 / 1024 向上取整。数据可以正常使用。
 - 随机种子、数据划分沿用官方设置；如需改动，在 LOG 中写明。
 
 ## 6. 代码修改原则
@@ -164,9 +165,98 @@ ML-tabm/
   - 改动要尽量小；
   - 用开关参数控制新行为，默认行为必须与原实现一致；
   - 在提交信息中说明改了哪里、为什么改。
-- 拓展类实验（D、E）的新方法要保留原 TabM 作为对照组，在同样的数据集和种子下比较。
+- 拓展类实验（D、E）的新方法要保留原 TabM 作为对照组，在同样的数据集和种子下比较。默认使用第 7.1 节的 9 个公共数据集。
 
-## 7. 最终汇总
+## 7. 统一口径与最终汇总
+
+本节对所有人生效。各分支第 8 节若与本节冲突，以本节为准。
+
+### 7.1 数据集范围
+
+| 名称 | 内容 | 使用者 |
+| :-- | :-- | :-- |
+| `common9` | `churn`、`california`、`house`、`adult`、`diamond`、`otto`、`higgs-small`、`sberbank-housing`、`ecom-offers` | B、C；D、E 默认也用 |
+| `main43` | 全部 46 个去掉 `microsoft`、`covtype2`、`weather` | A |
+
+- 数据集名称一律用上表和 `paper/data/` 中的写法。`classif-num-medium-3-wine` 这类目录是数据集 `wine` 的一个划分，不是单独的数据集。
+- 报告里写任何平均值时，都要写明用了几个数据集、几个种子。
+- 与论文对比时，参照值要取**同样的数据集和种子**。官方结果按下文公式算出的 TabM 相对 MLP 的提升为：
+
+  | 范围 | 种子 0–14 | 种子 0–4 |
+  | :-- | :-: | :-: |
+  | 全部 46 个（论文图 2） | +2.15% | — |
+  | `main43` | +2.13% | — |
+  | `common9` | +2.03% | +1.63% |
+
+- 从上表可见，只换种子数就相差 0.4 个百分点。只用 5 个种子时，这个量级的差距**不能当作结论**；关键对比要补到 15 个种子。
+
+### 7.2 指标和统计方法
+
+- **主指标：** 回归用 RMSE；分类用准确率；TabReD 的分类数据集用 ROC-AUC。`report.json` 中的 `score` 已统一为越大越好，回归的 `score` 是 −RMSE。
+- **均值 ± 标准差：** 把一个数据集的所有划分和种子混在一起计算，标准差用样本标准差（ddof = 1）。这与论文表 18–20 一致。不要先在每个划分内算标准差。
+- **相对 MLP 的提升：** 每个数据集先对所有划分和种子取平均，再算 (A / MLP − 1) × 100%，最后在数据集之间取平均。
+  - 分类用主指标；**回归用 R²，不用 RMSE**。
+  - 论文没有写出公式。这个算法对官方结果算出的 6 个模型的数字与论文图 2 全部一致；如果回归改用 RMSE，TabM 会得到 4.4%–5.7%。
+- **"A 优于 B"：** 按论文附录 D.3，主指标上 A 的均值减去 A 的标准差仍好于 B 的均值，才能说 A 更好。否则写"没有明显差异"。
+- **排名：** 按附录 D.3 的分档规则。
+  - 平均排名取决于有哪些模型参与，**不能直接和论文图 3 的数字比较**。要比较，就用同一组模型、同一批数据集，从论文表 18–20 重算一遍。
+  - 用表 18–20 的数字重算图 3，模型的先后次序一致，但数值比论文低 0.1–0.3，原因未知。
+- **TabM†mini 缺少 Mercedes：** 该数据集没有数值特征，官方没有对应配置。用 TabM_mini 的结果代替，论文图 2 的数字也与这种做法一致。
+
+### 7.3 公共汇总脚本
+
+以上算法都在 `paper/tools/course_metrics.py` 中实现，**不要自己重写**。脚本只依赖 Python 标准库，在 `paper/` 下运行：
+
+```bash
+python tools/course_metrics.py check      # 用官方结果自检，应显示"自检通过"
+
+python tools/course_metrics.py compare --datasets common9 --seeds 5 --baseline mlp \
+    mlp=exp/course/A/mlp tabm=exp/course/A/tabm \
+    tabm-k8=exp/course/B/k-sweep/n=3,d=512/k=8 \
+    --out-dir ../results/B/k8
+```
+
+- 模型写成 `名称=目录`。默认读取 `0-evaluation`；要读取其他评估目录就加 `@`，例如 `...@0-best-head-evaluation`（TabM[B]）、`...@0-ensemble-5`（5 模型集成）。
+- 输出 `runs.csv`（每次运行）、`summary.csv`（每个数据集）、`overall.csv`（每个模型），所有人的列名相同，方便合并。需要 `k`、`sigma` 等额外的列时，在自己的表里追加，不要改已有列名。
+- 有种子缺失或训练失败时，脚本会停止并列出问题。优先补跑；确实补不了才加 `--allow-missing`，并在 LOG 和报告里写明缺了什么。**不允许悄悄去掉某个种子或数据集。**
+
+### 7.4 实验公平性
+
+- **对照组：** B–E 与 A 在 4090 上跑出的 MLP、TabM 比较，并使用相同的种子。只跑 5 个种子时，对照组也只取种子 0–4。官方 `report.json` 只用来检查复现是否正确。
+- **超参数来源：** 同一组对比中的模型，超参数来源要相同，并在报告中写明。官方的 `tabm-mini`、`tabm-packed`、`tabm-sharetrainingbatches` 都各自单独调过参，不能直接与"沿用 TabM 配置"的变体放在一起做消融，需要用同一份配置重跑。
+- **只用验证集做选择：** 学习率、k、σ、模型结构等都按验证集指标挑选，测试集只用于最后报告。
+- **不要顺手改其他设置：** `amp`、`patience`、`batch_size`、`gradient_clipping_norm`、`num_policy` 等保持官方值；实验方案明确要求改动的除外，并在 LOG 中写明。
+
+### 7.5 运行与计时
+
+- **种子数：** `bin/evaluate.py` 默认跑 15 个种子，只跑 5 个时要加 `--n_seeds 5`。评估手写的配置时必须加 `--function bin.model.main`。
+- **每个进程只用一张卡：** 设 `CUDA_VISIBLE_DEVICES=0` 或 `1`，不要设成 `0,1`，否则官方代码会启用多卡并行。
+- **计时要独占显卡：** 同一张卡同时跑多个进程时，`report.json` 里的 `time` 会偏大，只能用于看指标。报告里的训练时间必须另外单独跑：
+  - 每张卡只跑一个进程，同一组对比在同一台机器上完成；
+  - 结果放在单独的 `timing` 实验目录，并在 LOG 中写明"独占"。
+- 官方记录的时间来自 A100，不能和我们的 4090 时间直接比较。
+
+### 7.6 记号、图表和数字
+
+- **模型记号与颜色：** 统一用下表。画图脚本可以直接导入 `course_metrics.py` 中的 `MODEL_STYLE`。
+
+  | 目录名 | 报告写法 | 颜色 | 标记 |
+  | :-- | :-- | :-: | :-: |
+  | `mlp` | MLP | `#666666` | ● |
+  | `mlp-piecewiselinear` | MLP† | `#00b894` | ▲ |
+  | `tabm` | TabM | `#257de0` | ● |
+  | `tabm-mini` | TabM_mini | `#ee7fac` | ▼ |
+  | `tabm-mini-piecewiselinear` | TabM†mini | `#f47230` | ■ |
+  | `tabm-packed` | TabM_packed | `#f2a600` | ◆ |
+  | `mlp-ensemble` | MLP×k | `#008a17` | ✚ |
+  | `xgboost` / `lightgbm` / `catboost` | XGBoost / LightGBM / CatBoost | `#6a4ce2` | ● / ■ / ▲ |
+
+  † 表示分段线性嵌入，♠ 表示子模型共享训练批次。图中除了颜色，还要用标记或文字标出模型。
+- **小数位数：** RMSE、准确率、ROC-AUC 保留 4 位小数；相对提升保留 2 位，写成 `+2.15%`；平均排名保留 1 位。
+- **% 和百分点不能混用：** 按 7.2 公式算出的是相对提升，写"%"；两个准确率直接相减，写"个百分点"。
+- 报告和 PPT 中的实验数字都通过 `results.tex` 中的宏引用。
+
+### 最终汇总
 
 截止前，各成员确认自己分支上的 `results/<X>/` 已完整、`LOG.md` 已更新并已推送。组长再按 A→E 的顺序把各分支合入 `main`。由于每人只写自己的文件夹，合并时一般不会冲突。若公共代码出现冲突，由组长与相关成员一起解决。
 
@@ -174,13 +264,13 @@ ML-tabm/
 
 > 本节只存在于分支 `A`。最终合入 `main` 时，各分支的第 8 节会在 AGENTS.md 末尾发生冲突，保留全部内容即可。
 
-**研究问题：** 用作者公开的调好的超参数，能否复现论文的主对比结果？即在深度模型中 TabM 最好、平均排名优于 GBDT，以及 TabM 相对 MLP 平均提升约 2.15%。
+**研究问题：** 用作者公开的调好的超参数，能否复现论文的主对比结果？即在深度模型中 TabM 最好、平均排名优于 GBDT，以及 TabM 相对 MLP 的平均提升（论文 46 个数据集为 +2.15%；我们的 43 个数据集上，官方结果对应 +2.13%，以后者为参照）。
 
 **总体原则：**
 - 全部模型调参需要约 933 A100-h，远超预算，所以**不重新调参**。直接用官方调好的超参数（`paper/exp/<模型>/.../0-evaluation/0.toml`）重跑 15 个种子。
 - 另在 3 个小数据集上从头调一次参，验证调参流程本身可以复现。
 - **数据集范围：** 46 个数据集中去掉 3 个最大的（`microsoft`、`covtype2`、`weather`），剩 43 个。
-- **数据集与划分：** 来自 Grinsztajn 基准的数据集（官方目录 `why/`）有多个随机划分，每个划分是一个单独的目录，例如 `classif-num-medium-0-wine` 到 `classif-num-medium-4-wine`。43 个数据集共约 83 个"数据集-划分"目录，统计时先在同一数据集的各个划分上取平均。
+- **数据集与划分：** 来自 Grinsztajn 基准的数据集（官方目录 `why/`）有多个随机划分，每个划分是一个单独的目录，例如 `classif-num-medium-0-wine` 到 `classif-num-medium-4-wine`。43 个数据集共约 83 个"数据集-划分"目录，统计时把同一数据集的所有划分和种子混在一起算均值和标准差（见 7.2 节）。
 
 ### 实验清单（按优先级）
 
@@ -226,7 +316,8 @@ ML-tabm/
 
   `<数据集路径>` 与官方目录一致，例如 `california`、`why/classif-num-medium-0-wine`、`tabred/sberbank-housing`。
 - 建议写一个批量脚本放在 `results/A/scripts/`，支持断点续跑：已有 `DONE` 文件的运行跳过。
-- 这些模型很小，一张 4090 可以同时跑 3–4 个进程，用 `CUDA_VISIBLE_DEVICES` 分配显卡。
+- 这些模型很小，一张 4090 可以同时跑 3–4 个进程，用 `CUDA_VISIBLE_DEVICES` 分配显卡，每个进程只指定一张。这样得到的 `time` 会偏大，不能用于训练效率对比。
+- `Mercedes_Benz_Greener_Manufacturing`（5 个划分）没有数值特征，没有 TabM†mini 的官方配置。这 5 个目录改跑 `tabm-mini`，结果放在 `exp/course/A/tabm-mini/`，汇总时用 `--fallback` 补上（命令见第 5 项）。
 - 跑的顺序：先小数据集，后大数据集；先 MLP、TabM，后 MLP†、TabM†mini。
 
 **3. 第二档：GBDT**
@@ -241,7 +332,7 @@ ML-tabm/
 
 **4. 第三档（时间允许再做）**
 - **调参验证（约 3 A100-h）：** 在 `california`、`adult`、`churn` 上，用官方 `0-tuning.toml` 从头调 `mlp` 和 `tabm`。命令为 `bin/tune.py ... --continue`，再用 `bin/evaluate.py` 评估。把调出的超参数和结果与官方对比。
-- **训练效率：** 训练时间直接从 `report.json` 的 `time` 读取（图 4 左、图 10 左）。推理吞吐需要自己写脚本测（图 4 右）。只比较同一型号显卡上的结果。
+- **训练效率：** 训练时间要另外跑：每张卡只跑一个进程，选几个数据集各跑少量种子，再读 `report.json` 的 `time`（图 4 左、图 10 左；要求见 7.5 节）。不能用第 2 项并行跑出来的时间。推理吞吐需要自己写脚本测（图 4 右）。只比较同一型号显卡上的结果。
 - **TabR、FT-T 子集：** 用 `tabular-dl-tabr` 的官方配置，在 5–10 个中小数据集上跑。注意 FT-T 的配置只覆盖 `why/` 下的数据集。
 - **大数据集：** 第二张卡空闲时，在 `microsoft`、`covtype2`、`weather` 上跑 MLP 和 TabM，约 16 A100-h。
 
@@ -252,7 +343,17 @@ ML-tabm/
 - MLP×k 和 TabM_packed 已划给 B。
 
 **5. 汇总分析**
-- 排名：按附录 D.3 的规则计算。均值减标准差仍优于对手才算胜出，排名是"分档"而不是严格名次。
+- 均值、标准差、相对提升、胜负和排名全部用公共脚本计算（算法见 7.2 节）：
+
+  ```bash
+  python tools/course_metrics.py compare --datasets main43 --baseline mlp \
+      mlp=exp/course/A/mlp mlp-piecewiselinear=exp/course/A/mlp-piecewiselinear \
+      tabm=exp/course/A/tabm tabm-mini-piecewiselinear=exp/course/A/tabm-mini-piecewiselinear \
+      --fallback tabm-mini-piecewiselinear=exp/course/A/tabm-mini --out-dir ../results/A/main43
+  ```
+
+  - GBDT 结果整理成同样的 `<数据集>/0-evaluation/<种子>/report.json` 结构后，加在命令后面即可；文件夹名不同时用 `@` 指定。
+- 排名：我们只有约 7 个模型，平均排名不能直接和论文图 3 的数字比。要对比，就用论文表 18–20 中同样的 7 个模型、同样的 43 个数据集重算一遍。
 - 相对 MLP 的提升：与图 3 一致，按随机划分和领域划分分开统计。论文中分别是 37 个和 9 个（8 个 TabReD 加 microsoft）；我们去掉 covtype2、microsoft、weather 后，分别为 36 个和 7 个。
 - 与官方结果逐个数据集对比：官方的 `report.json` 就在 `paper/exp/<模型>/...` 下，可以直接读。差异超过 1 个标准差的数据集要单独列出来分析。
 - 分类数据集另用 ROC-AUC 统计一遍（图 11），`report.json` 里已有 `roc-auc`。
@@ -260,9 +361,11 @@ ML-tabm/
 
 ### 交付物（`results/A/`）
 
-- `main_results.csv`：每行一个"模型 × 数据集-划分"，列为指标均值、标准差、5 模型集成的均值、训练时间、参数量。
+- `main43/`：公共脚本输出的 `runs.csv`、`summary.csv`、`overall.csv`（含均值、标准差、相对提升、胜负、排名、参数量）。
+- `main43-ensemble5/`：5 模型集成的同样三张表，模型目录后加 `@0-ensemble-5`。
+- `timing.csv`：独占显卡测得的训练时间。
 - `vs_official.csv`：我们的结果与官方结果逐个对比。
-- `ranks.csv`：各模型的平均排名。
+- `ranks_vs_paper.csv`：同一组模型、同一批数据集上，我们的平均排名与用论文数字重算的平均排名。
 - `figures/`：
   - 复现版图 3（排名、相对 MLP 的提升，可选做一版混合引用数字的图）；
   - 我们与官方结果的散点对比图；
