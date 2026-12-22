@@ -556,3 +556,11 @@
 - 五模型集成组数=0；集成均值=。
 - 平均每种子报告秒数=51.1984234（report.time；并行队列，不可用于效率对比）。
 - 来源：paper/exp/course/A/mlp/california；汇总：results/A/stages/models/mlp/california/seeds.csv。
+
+## 2026-12-22T13:38:33+08:00 ensemble 模型汇总完成
+
+- 模型/数据集：mlp / california；15种子全部完成。
+- test score均值=-0.4978104835284896；样本标准差=0.005799272827613832。
+- 五模型集成组数=3；集成均值=-0.4914265185559329。
+- 平均每种子报告秒数=51.1984234（report.time；并行队列，不可用于效率对比）。
+- 来源：paper/exp/course/A/mlp/california；汇总：results/A/stages/models/mlp/california/ensemble.csv。
