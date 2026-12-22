@@ -271,7 +271,8 @@ python tools/course_metrics.py compare --datasets common9 --seeds 5 --baseline m
 - 基础配置：`paper/exp/tabm/<数据集>/0-evaluation/0.toml`，即官方调好的 TabM 超参数。每次只改要研究的参数。
 - 数据：其中 `sberbank-housing`、`ecom-offers` 来自 TabReD。按第 5 节获取：推荐直接向组长要转换好的数据，也可以自己下载后用 `tools/convert_tabred.py` 转换。其余 7 个数据集在官方 `data.tar` 里。
 - 种子：默认 5 个（0–4）。
-- 对照组：A 跑的标准 TabM（$k=32$，15 个种子）。
+- 对照组：A 跑的 MLP 和标准 TabM（$k=32$），只取种子 0–4，与本组实验一致（见 7.4 节）。
+- 只有 5 个种子时，`common9` 上约 0.4 个百分点的平均差距可能只是随机波动（见 7.1 节）。画曲线时要标出误差，关键的 $k$ 值补到 15 个种子。
 
 ### 实验清单
 
@@ -302,18 +303,21 @@ python tools/course_metrics.py compare --datasets common9 --seeds 5 --baseline m
 - MLP×k：
   - 用官方 MLP 配置（`paper/exp/mlp/<数据集>/0-evaluation/0.toml`）跑 32 个种子；
   - 对任意 $k$ 个种子的预测取平均，自己写脚本实现，可参考 `bin/ensemble.py`；
-  - 预测文件不入库，所以要在自己的机器上跑，不能用 A 的结果。
+  - 预测文件不入库，所以要在自己的机器上跑，不能用 A 的结果；
+  - 分组互不重叠：32 个种子在 $k=8$ 时有 4 组，$k=32$ 时只有 1 组。只有 1 组时没有标准差，不能判定胜负，报告中要写明。
 - TabM_packed：用官方配置（`paper/exp/tabm-packed/...`），取 $k \in \{4, 8, 16, 32\}$。
-- 和同样 $k$ 下的 TabM 画在同一张图里。
+- 和同样 $k$ 下的 TabM 画在同一张图里。官方的 MLP、TabM_packed、TabM 各自单独调过参，① 中的 TabM 则用固定的 $n$、$d$ 和 dropout。报告里要写明每条曲线的超参数来源；与 TabM_packed 对比时，TabM 也用官方调好的配置、只改 $k$。
 
 **④ 计算开销**
-- 训练时间、参数量直接从 `report.json` 的 `time` 和 `n_parameters` 读取。
+- 参数量从 `report.json` 的 `n_parameters` 读取。
+- 训练时间要另外跑：每个 $k$ 在同一张卡上单独占卡运行，再读 `time`。并行跑出来的时间偏大，不能用（见 7.5 节）。
 - 显存需要自己记录，例如在脚本里调用 `torch.cuda.max_memory_allocated()`。
 - 只在同一型号显卡上的结果之间比较时间。
 
 ### 交付物（`results/B/`）
 
-- `k_sweep.csv`：列为 数据集、n、d、k、lr、指标均值、标准差、TabM[B]、TabM[G]、训练时间、参数量。
+- `k_sweep.csv`：由公共脚本 `course_metrics.py` 的 `summary.csv` 合并而成，再追加 `n`、`d`、`k`、`lr`、`variant`（整体 / TabM[B] / TabM[G]）几列。TabM[B]、TabM[G] 用 `@0-best-head-evaluation`、`@0-greedy-heads-evaluation` 读取。
+- `timing.csv`：独占显卡测得的训练时间、显存和参数量。
 - `figures/`：
   - 类似原文图 7 的曲线：相对 MLP 的提升随 $k$ 的变化；
   - 集成整体 vs 最佳单个子模型随 $k$ 的变化；
