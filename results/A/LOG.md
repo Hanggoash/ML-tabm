@@ -2293,3 +2293,11 @@
 - 报告秒数=None；参数量=None；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/tabm/diamond/0-ensemble-5/2/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:45:15+08:00 seeds 模型汇总完成
+
+- 模型/数据集：tabm / diamond；15种子全部完成。
+- test score均值=-0.13104268013987275；样本标准差=0.0008635971175542084。
+- 五模型集成组数=0；集成均值=。
+- 平均每种子报告秒数=163.36596753333333（report.time；并行队列，不可用于效率对比）。
+- 来源：paper/exp/course/A/tabm/diamond；汇总：results/A/stages/models/tabm/diamond/seeds.csv。
