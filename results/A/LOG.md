@@ -2309,3 +2309,9 @@
 - 五模型集成组数=3；集成均值=-0.13074883133923532。
 - 平均每种子报告秒数=163.36596753333333（report.time；并行队列，不可用于效率对比）。
 - 来源：paper/exp/course/A/tabm/diamond；汇总：results/A/stages/models/tabm/diamond/ensemble.csv。
+
+## 2026-12-22T13:45:17+08:00 更新阶段数据总表
+
+- 实际已完成种子=192；15种子完整模型/数据集=12；集成组=36。
+- auto_progress_results.csv 保留partial；main_results.csv仅列15种子完整组，集成完成数单列。
+- 不计算未完成全任务的排名或论文复现结论。
