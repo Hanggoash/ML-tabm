@@ -2170,3 +2170,12 @@
 - 实际已完成种子=185；15种子完整模型/数据集=11；集成组=33。
 - auto_progress_results.csv 保留partial；main_results.csv仅列15种子完整组，集成完成数单列。
 - 不计算未完成全任务的排名或论文复现结论。
+
+## 2026-12-22T13:41:02.829019+08:00 自动提交部署与发布凭据修复
+
+- 完成内容：task-a-results已运行，真实单种子/集成/模型汇总提交持续产生；原训练tmux和4组并行保持运行。
+- Git历史：安全对齐本机6bf710940与组长origin/A更新，未覆盖训练输出；保留服务器历史日志并追加本机缺失记录。
+- 发布：本机独立缓存已通过SSH下载服务器提交；直连失败后使用已存在的本机代理连接GitHub。
+- 修复：发布程序复用本机已登录GitHub CLI，记录fetched_head与pending状态；成功才标记published。
+- 待处理：GitHub返回403，账号shishaohua_ruijie无Hanggoash/ML-tabm写权限；当前只完成服务器提交/本机Git备份，尚未推送GitHub。后台重试，已请求用户添加协作者或切换有写权限的账号。
+- 验证：GitHub仓库读取成功；真实push权限失败已复核，不将读取/fetch成功写成push成功。

@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 import time
 
@@ -15,8 +16,11 @@ DEADLINE = dt.datetime(2026, 12, 23, 12, 10, 21, tzinfo=dt.timezone(dt.timedelta
 
 
 def command(args, cwd, env=None):
-    return subprocess.run(args, cwd=cwd, env=env, check=True, text=True,
-                          capture_output=True, timeout=90).stdout.strip()
+    try:
+        return subprocess.run(args, cwd=cwd, env=env, check=True, text=True,
+                              capture_output=True, timeout=90).stdout.strip()
+    except subprocess.CalledProcessError as error:
+        raise RuntimeError(f'{args[0]} {args[1]} failed: {error.stderr.strip()}') from None
 
 
 def publish(root=ROOT, http_proxy=None):
@@ -43,13 +47,24 @@ def publish(root=ROOT, http_proxy=None):
         head = command(['git', 'rev-parse', 'refs/remotes/autodl/A'], repository)
         status_path = state / 'status.json'
         previous = json.loads(status_path.read_text()) if status_path.exists() else {}
+        status = {'checked_at': dt.datetime.now().astimezone().isoformat(),
+                  'fetched_head': head, 'published_head': previous.get('published_head'),
+                  'destination': 'GitHub origin/A', 'workspace_updated': False,
+                  'push_status': 'published' if previous.get('published_head') == head else 'pending'}
+        pending = status_path.with_suffix('.tmp')
+        pending.write_text(json.dumps(status, ensure_ascii=False, indent=2)+'\n')
+        os.replace(pending, status_path)
         if previous.get('published_head') != head:
             # Normal push rejects divergence; no force option is ever used.
-            command(['git', 'push', origin, 'refs/remotes/autodl/A:refs/heads/A'], repository, env)
-        status = {'checked_at': dt.datetime.now().astimezone().isoformat(),
-                  'published_head': head, 'destination': 'GitHub origin/A',
-                  'workspace_updated': False}
-        status_path.write_text(json.dumps(status, ensure_ascii=False, indent=2)+'\n')
+            credentials = []
+            gh = shutil.which('gh')
+            if gh and origin.startswith('https://github.com/'):
+                credentials = ['-c', 'credential.helper=', '-c',
+                               f'credential.helper=!{shlex.quote(gh)} auth git-credential']
+            command(['git', *credentials, 'push', origin, 'refs/remotes/autodl/A:refs/heads/A'], repository, env)
+        status.update(published_head=head, push_status='published')
+        pending.write_text(json.dumps(status, ensure_ascii=False, indent=2)+'\n')
+        os.replace(pending, status_path)
         print(json.dumps(status, ensure_ascii=False), flush=True)
         return status
 
