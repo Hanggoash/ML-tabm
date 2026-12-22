@@ -868,3 +868,11 @@
 - 报告秒数=None；参数量=None；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/mlp/diamond/0-ensemble-5/2/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:39:01+08:00 seeds 模型汇总完成
+
+- 模型/数据集：mlp / diamond；15种子全部完成。
+- test score均值=-0.14091889816583342；样本标准差=0.0015706645635016122。
+- 五模型集成组数=0；集成均值=。
+- 平均每种子报告秒数=57.00417086666667（report.time；并行队列，不可用于效率对比）。
+- 来源：paper/exp/course/A/mlp/diamond；汇总：results/A/stages/models/mlp/diamond/seeds.csv。
