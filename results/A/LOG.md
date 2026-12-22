@@ -524,3 +524,11 @@
 - 报告秒数=27.637326；参数量=45553；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/mlp/california/0-evaluation/14/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:38:30+08:00 mlp / california / ensemble 0 (seeds 0,1,2,3,4) 完成
+
+- 阶段：0-ensemble-5；模型：mlp；数据集/划分：california；ensemble 0 (seeds 0,1,2,3,4)。
+- 实际验证 score=-0.48333154080595664；test score=-0.4872829608240126。
+- 报告秒数=None；参数量=None；并行队列耗时不能作独占训练效率对比。
+- 来源：paper/exp/course/A/mlp/california/0-ensemble-5/0/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
+- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
