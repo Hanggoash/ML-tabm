@@ -2343,3 +2343,10 @@
 - 训练报告：210；集成报告：42。
 - 可复查证据：`results/A/milestones/phase1-public7.json`。
 - 本地细粒度历史保留，GitHub以里程碑组织新增提交。
+
+## common9对照完成：MLP/TabM，270次训练及54份集成
+
+- 本地来源：`4bf138cab53f597e7be3d39ab860eb832a2b89ba`。
+- 训练报告：270；集成报告：54。
+- 可复查证据：`results/A/milestones/common9-baselines.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。
