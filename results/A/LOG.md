@@ -1988,3 +1988,11 @@
 - 报告秒数=None；参数量=None；并行队列耗时不能作独占训练效率对比。
 - 来源：paper/exp/course/A/tabm/house/0-ensemble-5/2/report.json 与同目录 DONE；本次提交仅此运行及其配置/汇总。
 - score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。
+
+## 2026-12-22T13:40:45+08:00 seeds 模型汇总完成
+
+- 模型/数据集：tabm / house；15种子全部完成。
+- test score均值=-30142.447486533754；样本标准差=180.32922735212978。
+- 五模型集成组数=0；集成均值=。
+- 平均每种子报告秒数=31.98530806666667（report.time；并行队列，不可用于效率对比）。
+- 来源：paper/exp/course/A/tabm/house；汇总：results/A/stages/models/tabm/house/seeds.csv。
