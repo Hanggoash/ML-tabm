@@ -1100,3 +1100,11 @@
 - 五模型集成组数=0；集成均值=。
 - 平均每种子报告秒数=14.220589933333333（report.time；并行队列，不可用于效率对比）。
 - 来源：paper/exp/course/A/mlp/house；汇总：results/A/stages/models/mlp/house/seeds.csv。
+
+## 2026-12-22T13:39:23+08:00 ensemble 模型汇总完成
+
+- 模型/数据集：mlp / house；15种子全部完成。
+- test score均值=-31211.857685090232；样本标准差=238.85824922329397。
+- 五模型集成组数=3；集成均值=-30803.86872611734。
+- 平均每种子报告秒数=14.220589933333333（report.time；并行队列，不可用于效率对比）。
+- 来源：paper/exp/course/A/mlp/house；汇总：results/A/stages/models/mlp/house/ensemble.csv。
