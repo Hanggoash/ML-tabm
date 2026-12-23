@@ -27,7 +27,7 @@ TabM 用一个模型高效模拟 $k$ 个 MLP 组成的集成（默认 $k=32$）�
 | A | [`A`](https://github.com/Hanggoash/ML-tabm/tree/A) | **Baseline 复现** | 在计算预算内尽可能多地复现原论文的模型和基线（MLP、TabM 系列、GBDT 等），并与论文报告的结果对比。 |
 | B | [`B`](https://github.com/Hanggoash/ML-tabm/tree/B) | **参数实验：规模与容量** | 研究集成规模 $k$ 与网络宽度、深度对性能的影响，分析子模型质量，对比共享权重的 TabM 与独立集成（MLP×k、TabM<sub>packed</sub>），以及计算开销。 |
 | C | [`C`](https://github.com/Hanggoash/ML-tabm/tree/C) | **参数实验：初始化与多样性** | 适配器消融（TabM<sub>naive</sub>、TabM<sub>bad</sub>、TabM<sub>mini</sub>、TabM），研究初始化分布与扰动幅度，拆分子模型多样性的来源（初始化、训练批次、dropout），并分析训练动态与死神经元。 |
-| D | [`D`](https://github.com/Hanggoash/ML-tabm/tree/D) | **拓展一** | 原论文未涉及的拓展研究（方向待定）。 |
+| D | [`D`](https://github.com/Hanggoash/ML-tabm/tree/D) | **拓展一：TabM 子模型的训练后加权** | TabM 默认对各子模型的预测取算术平均。本部分在训练结束后固定模型参数，利用独立校准集学习各子模型的权重（非负且总和为 1），比较加权平均与等权平均在分类和回归任务中的表现，分析哪些情况下加权能带来稳定收益。 |
 | E | [`E`](https://github.com/Hanggoash/ML-tabm/tree/E) | **拓展二：训练损失中 $D$ 的作用** | TabM 训练时优化各子模型损失的平均值 $L_{\mathrm{ind}}$，推理时使用的却是平均预测，对应的损失为 $L_{\mathrm{col}}$。两者满足 $L_{\mathrm{ind}} = L_{\mathrm{col}} + D$，其中 $D$ 反映子模型之间的差异。本部分研究 $D$ 在 TabM 中的作用。 |
 
 各成员在自己编号的分支上工作，结果整理在 `results/<编号>/`。分支、目录、日志与提交的具体规范见 **[AGENTS.md](AGENTS.md)**。
