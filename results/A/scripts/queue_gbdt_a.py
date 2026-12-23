@@ -1,5 +1,6 @@
 """Run one resource-guarded CPU GBDT group at a time while Task A GPU work continues."""
 import argparse
+from runtime_policy_a import training_cutoff
 import csv
 import datetime as dt
 import fcntl
@@ -16,7 +17,7 @@ from prepare_a import ROOT, PAPER, RESULTS, PRIORITY, check_dataset, require_bra
 from prepare_deferred_a import atomic
 
 ZONE=dt.timezone(dt.timedelta(hours=8))
-CUTOFF=dt.datetime(2026,12,23,12,0,tzinfo=ZONE)
+CUTOFF=training_cutoff()
 
 
 def resource_state():
@@ -75,7 +76,7 @@ def main():
         try:
             for row in rows:
                 while True:
-                    if dt.datetime.now(ZONE)>=CUTOFF or (RESULTS/'logs/MONITOR_STOP').exists():return
+                    if dt.datetime.now(ZONE)>=training_cutoff() or (RESULTS/'logs/MONITOR_STOP').exists():return
                     resources=resource_state()
                     if resources['memory_available_gib']>=16 and resources['free_disk_gib']>=10:break
                     atomic(RESULTS/'logs/gbdt_queue_status.json',json.dumps({'state':'waiting_for_resources',
@@ -95,7 +96,7 @@ def main():
                     process=subprocess.Popen(command,cwd=PAPER,env=environment,stdout=stream,
                                              stderr=subprocess.STDOUT,start_new_session=True)
                     while process.poll() is None:
-                        if dt.datetime.now(ZONE)>=CUTOFF or (RESULTS/'logs/MONITOR_STOP').exists():
+                        if dt.datetime.now(ZONE)>=training_cutoff() or (RESULTS/'logs/MONITOR_STOP').exists():
                             os.killpg(process.pid,signal.SIGTERM);process.wait(timeout=30)
                             atomic(RESULTS/'logs/gbdt_queue_status.json',json.dumps({'state':'stopped_for_backup',
                                 'completed_configs':len(completed),'unfinished_active':row,'failed_configs':errors},indent=2)+'\n')

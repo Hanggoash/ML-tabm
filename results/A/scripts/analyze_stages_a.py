@@ -1,5 +1,6 @@
 """Audit completed stages, call the shared statistics tool, and produce result figures."""
 import argparse
+from runtime_policy_a import training_cutoff
 import csv
 import dataclasses
 import hashlib
@@ -250,7 +251,7 @@ def main():
                               {'unfinished_configs':len(state.get('unfinished_configs',[]))}
                               for state in states]),flush=True)
             zone=dt.timezone(dt.timedelta(hours=8))
-            if args.once or dt.datetime.now(zone)>=dt.datetime(2026,12,23,12,0,tzinfo=zone) or (RESULTS/'logs/MONITOR_STOP').exists():
+            if args.once or dt.datetime.now(zone)>=training_cutoff() or (RESULTS/'logs/MONITOR_STOP').exists():
                 return
             time.sleep(60)
 

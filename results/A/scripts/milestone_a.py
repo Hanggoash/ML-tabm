@@ -29,6 +29,8 @@ REPRO = {'run_a.py', 'prepare_a.py', 'official_worker.py', 'auto_commit_a.py',
          'verified_metadata_a.py', 'check_verified_metadata_a.py', 'compact_completed_checkpoints.py'}
 REPRO.update({'prepare_deferred_a.py','gbdt_worker_a.py','queue_gbdt_a.py','setup_gbdt_a.py','analyze_stages_a.py',
               'requirements-gbdt-tabr.txt','requirements-gbdt-tabred.txt','check_deferred_a.py'})
+REPRO.update({'runtime_policy_a.py','renew_runtime_a.py','check_runtime_renewal_a.py',
+              'queue_core_memory_next_a.py','watch_checkpoint_compaction_a.py'})
 
 
 def git(repository, *args, data=None, env=None):
@@ -301,7 +303,8 @@ def write_commit(repository, parent, source, event, index):
                  'results/A/PUBLISH_MILESTONES.md', 'results/A/logs/public_metadata_exceptions.json',
                  'results/A/logs/public_data_receipt.json', 'results/A/CORE_RECOVERY.md',
                  'results/A/gbdt_manifest.csv','results/A/DEFERRED_PREPARATION.md',
-                 'results/A/logs/gbdt_reference_audit.json','results/A/logs/mercedes_prepared.json'):
+                 'results/A/logs/gbdt_reference_audit.json','results/A/logs/mercedes_prepared.json',
+                 'results/A/logs/runtime_policy.json','results/A/RENEWAL_20261223.md'):
         if name in source.entries:
             artifacts[name] = source.entries[name]
     info = {'id':event['id'], 'title':event['title'], 'source_head':source.revision,

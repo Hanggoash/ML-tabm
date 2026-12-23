@@ -2378,3 +2378,10 @@
 - 训练报告：540；集成报告：108。
 - 可复查证据：`results/A/milestones/declared-common9.json`。
 - 本地细粒度历史保留，GitHub以里程碑组织新增提交。
+
+## common9-with-gbdt 对比汇总完成：9个数据集、7个模型
+
+- 本地来源：`b797080eeaf7bf75bf544af2f48ca706be8ffa17`。
+- 训练报告：945；集成报告：108。
+- 可复查证据：`results/A/milestones/declared-common9-with-gbdt.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。

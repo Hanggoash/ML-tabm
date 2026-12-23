@@ -1,6 +1,7 @@
 """Run Task A dataset groups, reusing complete seeds without overwriting results."""
 
 import argparse
+from runtime_policy_a import training_cutoff
 import datetime
 import fcntl
 import json
@@ -21,7 +22,10 @@ from prepare_a import load_config, require_branch_a, selected_rows
 
 
 def gpu_oom(text):
-    return 'CUDA out of memory' in text or 'torch.OutOfMemoryError' in text
+    lowered = text.lower()
+    return ('cuda out of memory' in lowered
+            or 'cuda error: out of memory' in lowered
+            or 'torch.outofmemoryerror' in lowered)
 
 
 def training_owners(proc=Path('/proc'), exclude=None):
@@ -81,7 +85,7 @@ class GPUAdmission:
         # Admission estimates, not experimental measurements. Known large jobs
         # reserve more; live PID memory and future OOMs refine these estimates.
         estimates = {'tabm::tabred/homecredit-default': 16384,
-                     'tabm-mini-piecewiselinear::tabred/delivery-eta': 8192,
+                     'tabm-mini-piecewiselinear::tabred/delivery-eta': 24000,
                      'tabm-mini-piecewiselinear::tabred/cooking-time': 4096,
                      'tabm::black-friday': 4096}
         estimate = estimates.get(key, 6144)
@@ -119,7 +123,7 @@ class GPUAdmission:
     def check_stop(self):
         zone = datetime.timezone(datetime.timedelta(hours=8))
         if (self.stop.is_set() or (self.logs / 'MONITOR_STOP').exists()
-                or datetime.datetime.now(zone) >= datetime.datetime(2026, 12, 23, 12, 0, tzinfo=zone)):
+                or datetime.datetime.now(zone) >= training_cutoff()):
             raise RuntimeError('GPU admission stopped for draining or final backup')
 
     def acquire(self, key, exclusive=False):
@@ -206,7 +210,7 @@ def recover_after_current(args, rows):
     def stopped():
         zone = datetime.timezone(datetime.timedelta(hours=8))
         return ((logs / 'MONITOR_STOP').exists()
-                or datetime.datetime.now(zone) >= datetime.datetime(2026, 12, 23, 12, 0, tzinfo=zone))
+                or datetime.datetime.now(zone) >= training_cutoff())
 
     with (logs / 'core_memory_recovery.lock').open('a') as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -263,7 +267,7 @@ def validate_supplement_fill(args, rows):
         raise ValueError('Supplement requires both embedding models, 15 seeds and 1–2 workers')
     zone = datetime.timezone(datetime.timedelta(hours=8))
     if ((RESULTS / 'logs/MONITOR_STOP').exists()
-            or datetime.datetime.now(zone) >= datetime.datetime(2026, 12, 23, 12, 0, tzinfo=zone)):
+            or datetime.datetime.now(zone) >= training_cutoff()):
         raise ValueError('Supplement stopped at backup deadline or stop marker')
     priority = defaultdict(list)
     for row in selected_rows('priority'):
@@ -322,7 +326,7 @@ def validate_disjoint_fill(args, rows):
     if (RESULTS / 'logs/MONITOR_STOP').exists():
         raise ValueError('The experiment stop marker is present')
     zone = datetime.timezone(datetime.timedelta(hours=8))
-    if datetime.datetime.now(zone) >= datetime.datetime(2026, 12, 23, 12, 0, tzinfo=zone):
+    if datetime.datetime.now(zone) >= training_cutoff():
         raise ValueError('The experiment backup deadline has been reached')
     priority = selected_rows('priority')
     available = defaultdict(list)
@@ -509,7 +513,7 @@ def main():
                                 if gate:
                                     gate.sample(token)
                                 zone = datetime.timezone(datetime.timedelta(hours=8))
-                                cutoff = datetime.datetime(2026, 12, 23, 12, 0, tzinfo=zone)
+                                cutoff = training_cutoff()
                                 if (args.disjoint_fill or args.supplement_fill) and (datetime.datetime.now(zone) >= cutoff
                                         or (logs / 'MONITOR_STOP').exists()):
                                     stop.set()

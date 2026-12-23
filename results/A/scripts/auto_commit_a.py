@@ -1,5 +1,6 @@
 """Observe completed Task A artifacts and commit each run/group without training restarts."""
 import argparse
+from runtime_policy_a import backup_deadline
 import csv
 import datetime as dt
 import fcntl
@@ -26,6 +27,13 @@ MAX_BYTES = 10_000_000
 ANALYSIS_SCOPES = ('common9-baselines','common9','common9-ensemble5','common9-with-gbdt',
                    'main43','main43-ensemble5','main43-with-gbdt')
 DEFERRED_GROUPS = (
+    ('接入用户续费后的动态截止与无中断接续', (
+        'results/A/scripts/runtime_policy_a.py','results/A/scripts/renew_runtime_a.py',
+        'results/A/scripts/check_runtime_renewal_a.py','results/A/logs/runtime_policy.json',
+        'results/A/logs/renewal_validation.json','results/A/RENEWAL_20261223.md',
+        'results/A/scripts/queue_core_memory_next_a.py',
+        'results/A/scripts/watch_checkpoint_compaction_a.py',
+        'results/A/scripts/publish_a.py')),
     ('准备Mercedes替代配置与GBDT官方配置审计', (
         'results/A/scripts/prepare_a.py','results/A/scripts/run_a.py',
         'results/A/scripts/prepare_deferred_a.py','results/A/experiment_manifest.csv',
@@ -430,7 +438,7 @@ def main():
                 print(f'Recorder error: {error}', flush=True)
                 if args.once:
                     raise
-            deadline = dt.datetime(2026, 12, 23, 12, 10, 21, tzinfo=dt.timezone(dt.timedelta(hours=8)))
+            deadline = backup_deadline()
             if args.once or (recorder.state_dir/'STOP').exists() or dt.datetime.now(dt.timezone.utc) >= deadline:
                 return
             time.sleep(args.interval)

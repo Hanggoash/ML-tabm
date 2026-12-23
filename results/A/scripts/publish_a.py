@@ -10,10 +10,11 @@ import shutil
 import subprocess
 import time
 from milestone_a import prepare
+from runtime_policy_a import backup_deadline
 
 ROOT = Path(__file__).resolve().parents[3]
 REMOTE = 'ssh://root@connect.cqa1.seetacloud.com:21931/root/autodl-tmp/ML-tabm'
-DEADLINE = dt.datetime(2026, 12, 23, 12, 10, 21, tzinfo=dt.timezone(dt.timedelta(hours=8)))
+DEADLINE = backup_deadline()
 PUSH_INTERVAL = 6 * 60 * 60
 
 
@@ -169,7 +170,7 @@ def main():
                 print(f'Publish error: {error}', flush=True)
                 if args.once:
                     raise
-            if args.once or (state/'STOP').exists() or dt.datetime.now(dt.timezone.utc) >= DEADLINE:
+            if args.once or (state/'STOP').exists() or dt.datetime.now(dt.timezone.utc) >= backup_deadline():
                 return
             time.sleep(args.interval)
 
