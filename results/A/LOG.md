@@ -2385,3 +2385,10 @@
 - 训练报告：945；集成报告：108。
 - 可复查证据：`results/A/milestones/declared-common9-with-gbdt.json`。
 - 本地细粒度历史保留，GitHub以里程碑组织新增提交。
+
+## main43四模型及Mercedes替代实验完成：332组、4980次训练及996份集成
+
+- 本地来源：`3cd4e7fdfd56bac5e8243169b7a5766026bb1eed`。
+- 训练报告：4980；集成报告：996。
+- 可复查证据：`results/A/milestones/main43-core.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。

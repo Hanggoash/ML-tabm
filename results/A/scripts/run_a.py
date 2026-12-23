@@ -28,6 +28,34 @@ def gpu_oom(text):
             or 'torch.outofmemoryerror' in lowered)
 
 
+def wait_for_disk_reserve(path, minimum_gib, stop, logs, dataset, interval=5):
+    """Wait for approved checkpoint maintenance without stopping healthy jobs."""
+    waiting, last_record = False, 0
+    while True:
+        now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
+        if stop.is_set() or (logs / 'MONITOR_STOP').exists() or now >= training_cutoff():
+            raise RuntimeError('Disk reserve wait stopped for draining or final backup')
+        free = shutil.disk_usage(path).free / 2**30
+        if free >= minimum_gib:
+            if waiting:
+                record = {'timestamp': now.isoformat(), 'dataset': dataset,
+                          'state': 'disk_reserve_restored', 'free_disk_gib': free}
+                with (logs / 'disk_reserve_waits.jsonl').open('a') as stream:
+                    fcntl.flock(stream, fcntl.LOCK_EX)
+                    stream.write(json.dumps(record) + '\n')
+            return
+        if not waiting or time.monotonic() - last_record >= 60:
+            record = {'timestamp': now.isoformat(), 'dataset': dataset,
+                      'state': 'waiting_for_disk_reserve', 'free_disk_gib': free,
+                      'minimum_gib': minimum_gib}
+            with (logs / 'disk_reserve_waits.jsonl').open('a') as stream:
+                fcntl.flock(stream, fcntl.LOCK_EX)
+                stream.write(json.dumps(record) + '\n')
+            last_record = time.monotonic()
+        waiting = True
+        stop.wait(interval)
+
+
 def training_owners(proc=Path('/proc'), exclude=None):
     owners = []
     for path in proc.iterdir():
@@ -553,8 +581,7 @@ def main():
             evaluation = (ROOT / row['config']).parent
             log = logs / (row['model']+'__'+dataset.replace('/', '__')+'.log')
             try:
-                if shutil.disk_usage(PAPER).free / 1e9 < args.min_free_gb:
-                    raise RuntimeError('Disk reserve reached; no automatic deletion performed')
+                wait_for_disk_reserve(PAPER, args.min_free_gb, stop, logs, dataset)
                 for seed in range(args.seeds):
                     output = evaluation / str(seed)
                     if (output / 'DONE').exists() and not all(
@@ -573,7 +600,11 @@ def main():
                     invoke('ensemble', evaluation, log)
                 status, error = 'completed', None
             except Exception as caught:
-                stop.set()
+                # A model failure remains visible while other datasets continue.
+                zone = datetime.timezone(datetime.timedelta(hours=8))
+                if ((logs/'MONITOR_STOP').exists()
+                        or datetime.datetime.now(zone) >= training_cutoff()):
+                    stop.set()
                 status, error = 'failed', str(caught)
             outcomes.append({'model': row['model'], 'dataset_split': dataset,
                              'seeds_requested': args.seeds, 'status': status,

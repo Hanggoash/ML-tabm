@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import tempfile
+from gbdt_execution_a import report_matches
 try:
     import tomllib
 except ImportError:
@@ -30,7 +31,10 @@ REPRO = {'run_a.py', 'prepare_a.py', 'official_worker.py', 'auto_commit_a.py',
 REPRO.update({'prepare_deferred_a.py','gbdt_worker_a.py','queue_gbdt_a.py','setup_gbdt_a.py','analyze_stages_a.py',
               'requirements-gbdt-tabr.txt','requirements-gbdt-tabred.txt','check_deferred_a.py'})
 REPRO.update({'runtime_policy_a.py','renew_runtime_a.py','check_runtime_renewal_a.py',
-              'queue_core_memory_next_a.py','watch_checkpoint_compaction_a.py'})
+              'queue_core_memory_next_a.py','watch_checkpoint_compaction_a.py','watch_gpu_ram_a.py',
+              'watch_gpu_queue_a.py','check_runtime_stability_a.py'})
+REPRO.add('assess_gbdt_devices_a.py')
+REPRO.update({'gbdt_execution_a.py','gbdt_hybrid_worker_a.py','queue_gbdt_gpu_a.py','coordinate_gbdt_a.py','receive_gbdt_cpu_a.py'})
 
 
 def git(repository, *args, data=None, env=None):
@@ -146,7 +150,9 @@ def completed_group(source, row):
         raise ValueError('Milestone manifest and configuration data paths differ')
     for seed in range(n_seeds):
         report = source.json(f'{evaluation}/{seed}/report.json')
-        if report['config'] != expected | {'seed': seed}:
+        baseline = expected | {'seed': seed}
+        if (not report_matches(report, baseline, model) if model in ('xgboost','lightgbm','catboost')
+                else report['config'] != baseline):
             raise ValueError(f'Wrong seed/configuration in {model}/{dataset}/{seed}')
         valid_metrics(report)
         config = f'{evaluation}/{seed}.toml'
@@ -304,7 +310,11 @@ def write_commit(repository, parent, source, event, index):
                  'results/A/logs/public_data_receipt.json', 'results/A/CORE_RECOVERY.md',
                  'results/A/gbdt_manifest.csv','results/A/DEFERRED_PREPARATION.md',
                  'results/A/logs/gbdt_reference_audit.json','results/A/logs/mercedes_prepared.json',
-                 'results/A/logs/runtime_policy.json','results/A/RENEWAL_20261223.md'):
+                 'results/A/logs/runtime_policy.json','results/A/RENEWAL_20261223.md',
+                 'results/A/RUNTIME_STABILITY.md','results/A/GPU_RAM_RECOVERY.md',
+                 'results/A/GBDT_CPU_GPU.md','results/A/gbdt_cpu_gpu_assessment.csv',
+                 'results/A/GBDT_DEVICES.md','results/A/gbdt_execution_plan.json',
+                 'results/A/logs/gbdt_device_environment.json'):
         if name in source.entries:
             artifacts[name] = source.entries[name]
     info = {'id':event['id'], 'title':event['title'], 'source_head':source.revision,

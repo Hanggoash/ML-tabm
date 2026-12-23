@@ -16,6 +16,7 @@ import time
 from prepare_a import ROOT, PAPER, RESULTS, MODELS, PRIORITY, load_config
 from prepare_deferred_a import atomic, csv_write
 from gbdt_worker_a import decode_nulls
+from gbdt_execution_a import report_matches
 sys.path.insert(0, str(PAPER/'tools'))
 import course_metrics as cm
 
@@ -35,7 +36,10 @@ def audit_group(row):
             try:
                 report = json.loads(report_path.read_text())
                 config = report['config']
-                if stage == '0-evaluation' and config != expected | {'seed': seed}:
+                baseline = expected | {'seed': seed}
+                matches = (report_matches(report, baseline, row['model'])
+                           if row['model'] in ('xgboost','lightgbm','catboost') else config == baseline)
+                if stage == '0-evaluation' and not matches:
                     raise ValueError('Prepared configuration/seed mismatch')
                 if stage == '0-ensemble-5' and (config['seeds'] != list(range(seed*5,seed*5+5))
                         or config['data']['path'] != row['data_directory']):

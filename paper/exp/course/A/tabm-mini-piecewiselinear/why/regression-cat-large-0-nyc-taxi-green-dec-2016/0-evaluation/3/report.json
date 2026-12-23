@@ -1,0 +1,71 @@
+{
+    "function": "bin.model.main",
+    "gpus": [
+        "NVIDIA GeForce RTX 4090 D"
+    ],
+    "config": {
+        "head_selection": false,
+        "seed": 3,
+        "batch_size": 512,
+        "patience": 16,
+        "n_epochs": -1,
+        "gradient_clipping_norm": 1.0,
+        "amp": true,
+        "data": {
+            "cache": true,
+            "path": "data/regression-cat-large-0-nyc-taxi-green-dec-2016",
+            "num_policy": "noisy-quantile",
+            "cat_policy": "ordinal"
+        },
+        "optimizer": {
+            "type": "AdamW",
+            "lr": 0.00037662522407855395,
+            "weight_decay": 0.03713761665025649
+        },
+        "model": {
+            "arch_type": "tabm-mini",
+            "k": 32,
+            "share_training_batches": false,
+            "backbone": {
+                "type": "MLP",
+                "n_blocks": 4,
+                "d_block": 480,
+                "dropout": 0.0
+            },
+            "num_embeddings": {
+                "type": "PiecewiseLinearEmbeddings",
+                "d_embedding": 8
+            }
+        },
+        "bins": {
+            "n_bins": 124
+        }
+    },
+    "n_parameters": 763240,
+    "prediction_type": "labels",
+    "epoch_size": 98,
+    "best_step": 15974,
+    "metrics": {
+        "train": {
+            "rmse": 0.3173049831330301,
+            "mae": 0.1833260953426361,
+            "r2": 0.7159797913794932,
+            "score": -0.3173049831330301
+        },
+        "val": {
+            "rmse": 0.34249207776367496,
+            "mae": 0.19506414234638214,
+            "r2": 0.671885586950387,
+            "score": -0.34249207776367496
+        },
+        "test": {
+            "rmse": 0.34242028196200575,
+            "mae": 0.1945750117301941,
+            "r2": 0.6707144987178753,
+            "score": -0.34242028196200575
+        }
+    },
+    "time": "0:03:26.956341",
+    "chunk_size": null,
+    "eval_batch_size": 32768
+}

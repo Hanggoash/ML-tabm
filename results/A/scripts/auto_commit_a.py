@@ -22,11 +22,35 @@ except ImportError:
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT/'paper/tools'))
 from course_metrics import mean_std, _seconds as seconds
+from gbdt_execution_a import report_matches
 
 MAX_BYTES = 10_000_000
 ANALYSIS_SCOPES = ('common9-baselines','common9','common9-ensemble5','common9-with-gbdt',
                    'main43','main43-ensemble5','main43-with-gbdt')
 DEFERRED_GROUPS = (
+    ('按用户要求拆分服务器GPU与外置盘本机CPU的GBDT队列', (
+        'results/A/scripts/gbdt_execution_a.py','results/A/scripts/gbdt_hybrid_worker_a.py',
+        'results/A/scripts/queue_gbdt_gpu_a.py','results/A/scripts/coordinate_gbdt_a.py','results/A/scripts/receive_gbdt_cpu_a.py',
+        'results/A/GBDT_DEVICES.md','results/A/gbdt_execution_plan.json',
+        'results/A/logs/gbdt_device_environment.json')),
+    ('取消选做阶段并保留核心与GBDT运行范围', (
+        'results/A/NEXT_STAGE_PLAN.md','results/A/DEFERRED_PREPARATION.md',
+        'results/A/logs/runtime_policy.json')),
+    ('评估GBDT在当前CPU与RTX4090D上的固定轮数耗时', (
+        'results/A/scripts/assess_gbdt_devices_a.py','results/A/GBDT_CPU_GPU.md',
+        'results/A/gbdt_cpu_gpu_assessment.csv')),
+    ('提前维护RAM余量并轮换已完成checkpoint缓存范围', (
+        'results/A/scripts/watch_gpu_ram_a.py','results/A/RUNTIME_STABILITY.md',
+        'results/A/GPU_RAM_RECOVERY.md')),
+    ('隔离单模型失败并保留其他数据集继续执行', ('results/A/scripts/run_a.py',)),
+    ('新增唯一队列健康巡检与有限次数断点接续', (
+        'results/A/scripts/watch_gpu_queue_a.py','results/A/scripts/check_runtime_stability_a.py')),
+    ('修复磁盘等待中断核心队列并接续剩余实验', (
+        'results/A/scripts/run_a.py','results/A/scripts/watch_gpu_ram_a.py',
+        'results/A/GPU_RAM_RECOVERY.md')),
+    ('修复已完成文件缓存导致GPU队列等待RAM', (
+        'results/A/scripts/watch_gpu_ram_a.py','results/A/GPU_RAM_RECOVERY.md',
+        'results/A/logs/gpu_ram_cache_recovery_20261223.json')),
     ('接入用户续费后的动态截止与无中断接续', (
         'results/A/scripts/runtime_policy_a.py','results/A/scripts/renew_runtime_a.py',
         'results/A/scripts/check_runtime_renewal_a.py','results/A/logs/runtime_policy.json',
@@ -230,7 +254,8 @@ class Recorder:
                     if model in ('xgboost','lightgbm','catboost'):
                         from gbdt_worker_a import decode_nulls
                         expected = decode_nulls(expected)
-                    if config != expected:
+                    if (not report_matches(report, expected, model) if model in ('xgboost','lightgbm','catboost')
+                            else config != expected):
                         raise ValueError('Completed report differs from prepared configuration')
                     seconds(report.get('time'))
                 elif not 0 <= run < 3 or config['seeds'] != list(range(5 * run, 5 * run + 5)):
@@ -298,6 +323,7 @@ class Recorder:
                                     f'- 实际验证 score={row["validation_score"]}；test score={row["test_score"]}。\n'
                                     f'- 报告秒数={row["report_seconds"]}；参数量={row["n_parameters"]}；并行队列耗时不能作独占训练效率对比。\n'
                                     f'- 来源：{row["source"]} 与同目录 DONE；本次提交仅此运行及其配置/汇总。\n'
+                                    f'- 执行设备与环境：{report.get("execution", "原始运行；设备见报告gpus字段")}。\n'
                                     '- score 越高越好；回归 score 为负 RMSE；单次结果不是15种子均值。')
                             files.append(self.log(f'{model} / {dataset} / {label} 完成', body))
                             commits.append(self.commit(files, f'[A] exp: {model} on {dataset}, {label} completed', body))

@@ -1,0 +1,71 @@
+{
+    "function": "bin.model.main",
+    "gpus": [
+        "NVIDIA GeForce RTX 4090 D"
+    ],
+    "config": {
+        "head_selection": false,
+        "seed": 3,
+        "batch_size": 256,
+        "patience": 16,
+        "n_epochs": -1,
+        "gradient_clipping_norm": 1.0,
+        "amp": true,
+        "data": {
+            "cache": true,
+            "path": "data/regression-cat-medium-2-Brazilian_houses",
+            "num_policy": "noisy-quantile",
+            "cat_policy": "ordinal"
+        },
+        "optimizer": {
+            "type": "AdamW",
+            "lr": 0.001636915421549602,
+            "weight_decay": 0.0
+        },
+        "model": {
+            "arch_type": "tabm-mini",
+            "k": 32,
+            "share_training_batches": false,
+            "backbone": {
+                "type": "MLP",
+                "n_blocks": 4,
+                "d_block": 720,
+                "dropout": 0.0
+            },
+            "num_embeddings": {
+                "type": "PiecewiseLinearEmbeddings",
+                "d_embedding": 24
+            }
+        },
+        "bins": {
+            "n_bins": 110
+        }
+    },
+    "n_parameters": 1750544,
+    "prediction_type": "labels",
+    "epoch_size": 30,
+    "best_step": 390,
+    "metrics": {
+        "train": {
+            "rmse": 0.03420966060317444,
+            "mae": 0.008643650449812412,
+            "r2": 0.9981583684366793,
+            "score": -0.03420966060317444
+        },
+        "val": {
+            "rmse": 0.021783188016443817,
+            "mae": 0.00937266182154417,
+            "r2": 0.9992484793640777,
+            "score": -0.021783188016443817
+        },
+        "test": {
+            "rmse": 0.07418214058197216,
+            "mae": 0.010729406028985977,
+            "r2": 0.9914702862267347,
+            "score": -0.07418214058197216
+        }
+    },
+    "time": "0:00:09.390068",
+    "chunk_size": null,
+    "eval_batch_size": 32768
+}

@@ -1,3 +1,5 @@
+> 2026-12-23用户最新决定：取消全部选做实验及其输出，仅保留核心复现与GBDT对照。下文历史选做安排失效。
+
 # A：后续实验准备与自动接续
 
 2026-12-22；只操作分支A。服务器项目为 `/root/autodl-tmp/ML-tabm`。最新实际状态以 `logs/supervisor_status.json`、`gbdt_queue_status.json` 和 `analysis_status.json` 为准。
