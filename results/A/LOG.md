@@ -2392,3 +2392,10 @@
 - 训练报告：4980；集成报告：996。
 - 可复查证据：`results/A/milestones/main43-core.json`。
 - 本地细粒度历史保留，GitHub以里程碑组织新增提交。
+
+## main43-ensemble5 对比汇总完成：43个数据集、4个模型
+
+- 本地来源：`3cd4e7fdfd56bac5e8243169b7a5766026bb1eed`。
+- 训练报告：4980；集成报告：996。
+- 可复查证据：`results/A/milestones/declared-main43-ensemble5.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。
