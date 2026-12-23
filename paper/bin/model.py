@@ -28,6 +28,7 @@ if __name__ == '__main__':
 import lib
 import lib.data
 import lib.deep
+import lib.diversity
 import lib.env
 from lib import KWArgs, PartKey
 
@@ -44,10 +45,17 @@ def _get_first_ensemble_layer(
 @torch.inference_mode()
 def _init_first_adapter(
     weight: Tensor,
-    distribution: Literal['normal', 'random-signs'],
+    distribution: Literal['normal', 'random-signs', 'uniform'],
     init_sections: list[int],
+    sigma: None | float = None,
 ) -> None:
     """Initialize the first adapter.
+
+    If `sigma` is None (default, the paper), the weights are sampled from
+    `distribution`, which has zero mean and unit variance: r = eps.
+    Otherwise (course project, part C), the weights are a perturbation of ones
+    with a controllable scale: r = 1 + sigma * eps. In particular, `sigma=0` makes the
+    first adapters of all submodels identical.
 
     NOTE
     The `init_sections` argument is a historical artifact that accidentally leaked
@@ -61,6 +69,8 @@ def _init_first_adapter(
         init_fn_ = nn.init.normal_
     elif distribution == 'random-signs':
         init_fn_ = lib.deep.init_random_signs_
+    elif distribution == 'uniform':
+        init_fn_ = lib.deep.init_unit_uniform_
     else:
         raise ValueError(f'Unknown distribution: {distribution}')
 
@@ -75,6 +85,8 @@ def _init_first_adapter(
         # from the given distribution.
         w = torch.empty((len(weight), 1), dtype=weight.dtype, device=weight.device)
         init_fn_(w)
+        if sigma is not None:
+            w = 1.0 + sigma * w
         weight[:, section_bounds[i] : section_bounds[i + 1]] = w
 
 
@@ -113,9 +125,23 @@ class Model(nn.Module):
             # TabM-mini. The adapter is initialized from the normal distribution.
             # This variant was not used in the paper.
             'tabm-mini-normal',
+            #
+            # TabM-naive (Section 3.3): the original BatchEnsemble, i.e.
+            # *all* multiplicative adapters are initialized with random signs.
+            'tabm-naive',
+            #
+            # TabM-bad (Section 3.3): TabM-naive without the very first adapter R.
+            'tabm-bad',
         ],
         k: None | int = None,
         share_training_batches: bool = DEFAULT_SHARE_TRAINING_BATCHES,
+        # >>> Course project, part C. The defaults correspond to the original code.
+        # Override the distribution of the first adapter.
+        first_adapter_init: None | Literal['normal', 'random-signs', 'uniform'] = None,
+        # If not None, the first adapter is initialized as 1 + first_adapter_sigma * eps
+        first_adapter_sigma: None | float = None,
+        # If True, the k prediction heads have the same initialization.
+        share_output_init: bool = False,
     ) -> None:
         # >>> Validate arguments.
         assert n_num_features >= 0
@@ -125,9 +151,16 @@ class Model(nn.Module):
             assert (
                 share_training_batches
             ), 'If `arch_type` is set to "plain", then `simple` must remain True'
+            assert not share_output_init
         else:
             assert k is not None
             assert k > 0
+        if arch_type in ('plain', 'tabm-packed', 'tabm-bad'):
+            assert (
+                first_adapter_init is None and first_adapter_sigma is None
+            ), f'"{arch_type}" does not have the first adapter'
+        if first_adapter_sigma is not None:
+            assert first_adapter_sigma >= 0
 
         super().__init__()
 
@@ -173,7 +206,9 @@ class Model(nn.Module):
         if arch_type != 'plain':
             assert k is not None
             first_adapter_init = (
-                None
+                first_adapter_init
+                if first_adapter_init is not None
+                else None
                 if arch_type == 'tabm-packed'
                 else 'normal'
                 if arch_type in ('tabm-mini-normal', 'tabm-normal')
@@ -201,7 +236,35 @@ class Model(nn.Module):
                     _get_first_ensemble_layer(self.backbone).r,  # type: ignore[code]
                     first_adapter_init,
                     first_adapter_sections,
+                    first_adapter_sigma,
                 )
+
+            elif arch_type in ('tabm-naive', 'tabm-bad'):
+                # BatchEnsemble with the original initialization.
+                assert first_adapter_init is not None
+                lib.deep.make_efficient_ensemble(
+                    self.backbone,
+                    lib.deep.LinearEfficientEnsemble,
+                    k=k,
+                    ensemble_scaling_in=True,
+                    ensemble_scaling_out=True,
+                    ensemble_bias=True,
+                    scaling_init='random-signs',
+                )
+                first_layer = _get_first_ensemble_layer(self.backbone)
+                if arch_type == 'tabm-bad':
+                    # Remove only the first R. The remaining 3N - 1 adapters (and, for
+                    # the same seed, their initial values) are the same as in TabM-naive.
+                    first_layer.r = None
+                else:
+                    # The same (section-based) initialization as in TabM, so that
+                    # the two models differ only in the remaining adapters.
+                    _init_first_adapter(
+                        first_layer.r,  # type: ignore[code]
+                        first_adapter_init,
+                        first_adapter_sections,
+                        first_adapter_sigma,
+                    )
 
             elif arch_type in ('tabm-mini', 'tabm-mini-normal'):
                 # MiniEnsemble
@@ -215,6 +278,7 @@ class Model(nn.Module):
                     self.minimal_ensemble_adapter.weight,  # type: ignore[code]
                     first_adapter_init,
                     first_adapter_sections,
+                    first_adapter_sigma,
                 )
 
             elif arch_type == 'tabm-packed':
@@ -235,6 +299,10 @@ class Model(nn.Module):
             if arch_type == 'plain'
             else lib.deep.NLinear(k, d_block, d_out)  # type: ignore[code]
         )
+        if share_output_init:
+            with torch.no_grad():
+                for parameter in self.output.parameters():
+                    parameter.copy_(parameter[:1].clone().expand_as(parameter))
 
         # >>>
         self.arch_type = arch_type
@@ -282,6 +350,7 @@ class Config(TypedDict):
     bins: NotRequired[KWArgs]
     model: KWArgs
     head_selection: NotRequired[bool]
+    report_diversity: NotRequired[bool]  # Course project, part C: lib/diversity.py
     optimizer: KWArgs
     n_lr_warmup_epochs: NotRequired[int]
     batch_size: int
@@ -569,6 +638,12 @@ def main(
         lib.dump_report(output, report)
         lib.backup_output(output)
 
+    if config.get('report_diversity', False):
+        # The diversity of submodels before training.
+        report['diversity_init'] = lib.diversity.compute_diversity(
+            evaluate(['val', 'test'], eval_batch_size)[2], dataset.task
+        )
+
     print()
     timer.run()
     while config['n_epochs'] == -1 or step // epoch_size < config['n_epochs']:
@@ -664,6 +739,10 @@ def main(
     report['metrics'], predictions, head_predictions, _ = evaluate(
         ['train', 'val', 'test'], eval_batch_size
     )
+    if config.get('report_diversity', False) and lib.are_valid_predictions(predictions):
+        report['diversity'] = lib.diversity.compute_diversity(
+            head_predictions, dataset.task
+        )
     report['chunk_size'] = chunk_size
     report['eval_batch_size'] = eval_batch_size
     lib.dump_predictions(output, predictions)

@@ -24,6 +24,15 @@ def init_random_signs_(x: Tensor) -> Tensor:
     return x.bernoulli_(0.5).mul_(2).add_(-1)
 
 
+@torch.inference_mode()
+def init_unit_uniform_(x: Tensor) -> Tensor:
+    """The uniform distribution with zero mean and unit variance.
+
+    The variance is the same as for random signs and the standard normal distribution.
+    """
+    return x.uniform_(-(3**0.5), 3**0.5)
+
+
 # ======================================================================================
 # Modules
 # ======================================================================================
