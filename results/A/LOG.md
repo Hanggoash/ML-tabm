@@ -2413,3 +2413,10 @@
 - 训练报告：15；集成报告：0。
 - 可复查证据：`results/A/milestones/declared-gbdt-lightgbm-101ee5f23f42.json`。
 - 本地细粒度历史保留，GitHub以里程碑组织新增提交。
+
+## GBDT对照完成：lightgbm / why/regression-num-medium-1-isolet，15种子
+
+- 本地来源：`ea8758a147a4e1d2ebd016bdfda5bb7aa369443b`。
+- 训练报告：15；集成报告：0。
+- 可复查证据：`results/A/milestones/declared-gbdt-lightgbm-41988456a54b.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。
