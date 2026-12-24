@@ -102,6 +102,10 @@ def load_pair(name, seed):
     return runs, pair, {"dataset": name, "seed": seed, **{f"w{i}": x for i, x in enumerate(w)}}
 
 
+def format_delta(value):
+    return f"{value:+.2e}" if 0 < abs(value) < 0.00005 else f"{value:+.4f}"
+
+
 def draw(names, count, paired, path):
     fig, axes = plt.subplots(len(names), 1, figsize=(10.5, 1.0 * len(names) + 1.8), squeeze=False)
     fig.subplots_adjust(
@@ -163,7 +167,7 @@ def draw(names, count, paired, path):
         ax.text(
             1.07,
             0.60,
-            f"{values.mean():+.4f}",
+            format_delta(values.mean()),
             transform=ax.transAxes,
             fontsize=11,
             weight="bold",
@@ -224,7 +228,7 @@ def markdown(out, tag, names, count, summary, comparisons, pairs):
         n = c["dataset"]
         metric = {"accuracy": "准确率", "rmse": "RMSE", "roc-auc": "ROC-AUC"}[c["metric"]]
         value = c["score_delta_mean"]
-        change = f"{100 * value:+.4f} 个百分点" if metric == "准确率" else f"{value:+.4f}"
+        change = f"{100 * value:+.4f} 个百分点" if metric == "准确率" else format_delta(value)
         verdict = (
             "加权更好" if c["strict_win"] else "等权更好" if c["strict_loss"] else "没有明显差异"
         )
