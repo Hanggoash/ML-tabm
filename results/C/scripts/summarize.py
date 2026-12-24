@@ -12,6 +12,8 @@
 输出：
     ablation.csv      ⑤    init_sigma.csv    ⑥    diversity_2x2.csv ⑦
     （以上三个：每行一个“变体 x 数据集”；同名的 *_overall.csv 是跨数据集平均）
+    init_sigma_15seeds.csv, diversity_2x2_15seeds.csv    ⑥⑦ 中补到 15 个种子的关键配置，
+    单独成表，不与 5 个种子的完整网格混在一起（同样各有一个 *_overall.csv）
     dead_neurons.csv, curves.csv    ⑧    lr_batch.csv, lr_batch_best.csv  ⑨
 
 *_overall.csv 中除 course_metrics.py 的列外，追加：
@@ -37,6 +39,17 @@ sys.path[:0] = [str(Path.cwd()), str(Path.cwd() / 'tools')]
 import course_metrics as cm
 
 import bin.course_c as exps
+
+
+# ⑥⑦ 默认 5 个种子（与论文的 k 实验相同），其中以下配置补到了 15 个种子
+N_SEEDS_KEY = 15
+INIT_KEY = ('dist=normal', 'dist=uniform')
+DIVERSITY_KEY = (
+    ('signs', 'indep', 'indep', 'tuned'),
+    ('signs', 'indep', 'same', 'tuned'),
+    ('signs', 'shared', 'indep', 'tuned'),
+    ('signs', 'indep', 'indep', '0'),
+)
 
 
 def read(path: str | Path) -> dict:
@@ -165,8 +178,16 @@ def summarize_ablation(args) -> None:
 
 
 def summarize_init(args) -> None:
+    compare_init(args, exps.INIT_VARIANTS, args.seeds or 5, 'init_sigma')
+    if args.seeds is None:
+        print(f'\n--- 三种分布，{N_SEEDS_KEY} 个种子 ---')
+        key = {x: exps.INIT_VARIANTS[x] for x in INIT_KEY}
+        compare_init(args, key, N_SEEDS_KEY, f'init_sigma_{N_SEEDS_KEY}seeds')
+
+
+def compare_init(args, configs: dict[str, dict], n_seeds: int, output: str) -> None:
     variants = {}
-    for name, options in exps.INIT_VARIANTS.items():
+    for name, options in configs.items():
         sigma = options.get('first_adapter_sigma', '')
         variants[name.replace('=', ':')] = (
             f'init/{name}',
@@ -175,16 +196,25 @@ def summarize_init(args) -> None:
     # 对照组（A 的 TabM，±1）没有保存多样性，用 ⑦ 中同一配置的运行补上这一行
     control = exps.diversity_name('signs', 'indep', 'indep', 'tuned')
     variants['tabm (C)'] = (control, {'eps_distribution': 'random-signs', 'sigma': ''})
-    summary, overall = compare_with_controls(variants, args, args.seeds or 5, {})
-    report_comparison('init_sigma', args, summary, overall)
+    summary, overall = compare_with_controls(variants, args, n_seeds, {})
+    report_comparison(output, args, summary, overall)
     candidates = [r for r in overall if r['model'] not in ('mlp', 'tabm (C)')]
     best = max(candidates, key=lambda r: r['val_improvement_pct'])
     print(f'按验证集，最佳初始化是 {best["model"]}（用于 \\resCBestInit；差距见上表）')
 
 
 def summarize_diversity(args) -> None:
+    compare_diversity(args, exps.DIVERSITY_CELLS, args.seeds or 5, 'diversity_2x2')
+    if args.seeds is None:
+        print(f'\n--- 关键配置，{N_SEEDS_KEY} 个种子 ---')
+        compare_diversity(
+            args, DIVERSITY_KEY, N_SEEDS_KEY, f'diversity_2x2_{N_SEEDS_KEY}seeds'
+        )
+
+
+def compare_diversity(args, cells: tuple, n_seeds: int, output: str) -> None:
     variants, fallbacks = {}, {}
-    for cell in exps.DIVERSITY_CELLS:
+    for cell in cells:
         r, batch, head, dropout = cell
         name = f'r:{r},batch:{batch},head:{head},dropout:{dropout}'
         extra = {'r_init': r, 'batches': batch, 'head_init': head, 'dropout': dropout}
@@ -192,8 +222,8 @@ def summarize_diversity(args) -> None:
         if dropout == '0':
             # 调好的 dropout 本来就是 0 的数据集没有重复跑，用 dropout=tuned 的同一格
             fallbacks[name] = exps.diversity_name(r, batch, head, 'tuned')
-    summary, overall = compare_with_controls(variants, args, args.seeds or 5, fallbacks)
-    report_comparison('diversity_2x2', args, summary, overall)
+    summary, overall = compare_with_controls(variants, args, n_seeds, fallbacks)
+    report_comparison(output, args, summary, overall)
 
     # 环境核对：C 自己跑的 TabM 与 A 的 TabM 配置、种子都相同，指标应非常接近
     control = 'r:signs,batch:indep,head:indep,dropout:tuned'
@@ -341,7 +371,7 @@ def main() -> None:
     )
     parser.add_argument('--exp', type=int, nargs='+', choices=list(SUMMARIZERS))
     parser.add_argument('--datasets', default='common9', help='common9 或逗号分隔的名称')
-    parser.add_argument('--seeds', type=int, help='默认 ⑤ 15、⑥⑦ 5、⑧⑨ 3')
+    parser.add_argument('--seeds', type=int, help='默认 ⑤ 15、⑥⑦ 5（关键配置另有 15 个种子的表）、⑧⑨ 3')
     parser.add_argument('--allow-missing', action='store_true')
     parser.add_argument('--root', type=Path, default=exps.ROOT)
     parser.add_argument('--a-dir', type=Path)

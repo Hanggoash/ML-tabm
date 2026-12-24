@@ -111,13 +111,17 @@ def plot_ablation(args) -> None:
 
 
 def plot_init_sigma(args) -> None:
-    """⑥ (a) 分布；(b) 性能随 sigma 的变化；(c) 多样性随 sigma 的变化。"""
+    """⑥ (a) 分布；(b) 性能随 sigma 的变化；(c) 多样性随 sigma 的变化。
+
+    (a) 用 15 个种子的结果；(b)(c) 的扰动幅度实验只有 5 个种子，参考线也用 5 个种子。
+    """
     rows = {r['model']: r for r in load(args.data / 'init_sigma_overall.csv')}
+    key = {r['model']: r for r in load(args.data / 'init_sigma_15seeds_overall.csv')}
     fig, axes = plt.subplots(1, 3, figsize=(8.6, 2.6), gridspec_kw={'width_ratios': [2.3, 3, 3]})
     fig.subplots_adjust(wspace=0.36)
     ax = axes[0]
     names = [('tabm', '±1\n（默认）'), ('dist:normal', '正态'), ('dist:uniform', '均匀')]
-    y = [rows[m]['improvement_mean_pct'] for m, _ in names]
+    y = [key[m]['improvement_mean_pct'] for m, _ in names]
     ax.bar(range(3), y, width=0.42, color=BLUE, zorder=2)
     for i, v in enumerate(y):
         ax.annotate(f'{v:+.2f}', (i, v), ha='center', va='bottom' if v >= 0 else 'top',
@@ -126,6 +130,7 @@ def plot_init_sigma(args) -> None:
     ax.set_xticks(range(3), [x[1] for x in names])
     ax.margins(y=0.15)
     ax.grid(axis='x', visible=False)
+    ax.set_xlabel('15 个种子')
     ax.set_title('(a) 均值为 0 的三种分布', loc='left')
     ax.set_ylabel('相对 MLP 的提升（%）')
 
@@ -148,7 +153,7 @@ def plot_init_sigma(args) -> None:
             **({'va': 'top', 'ha': 'left'} if column == 'diversity_pct' else {}),
         )  # fmt: skip
         ax.set_xticks(range(4), sigmas)
-        ax.set_xlabel(r'扰动幅度 $\sigma$')
+        ax.set_xlabel(r'扰动幅度 $\sigma$（5 个种子）')
         ax.margins(x=0.08, y=0.16)
         ax.grid(axis='x', visible=False)
         ax.set_title(title, loc='left')
@@ -208,6 +213,7 @@ def plot_diversity(args) -> None:
         bar = fig.colorbar(image, ax=axes[i], shrink=0.85, aspect=14)
         bar.set_label(metric_label)
         bar.outline.set_visible(False)
+    fig.supxlabel('每格为 9 个数据集的平均，5 个种子', fontsize=8, color=INK_2)
     save(fig, args, 'diversity_2x2')
 
 

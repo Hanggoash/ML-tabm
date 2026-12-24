@@ -41,3 +41,22 @@
 - 硬件与耗时：1× RTX 4090，4 个进程并发，约 3.5 h
 - 结果：见 `lr_batch.csv`、`lr_batch_best.csv`
 - 结论 / 问题：批大小同为 B 时，k=32 的最优学习率在 house、adult、otto 上高于 MLP，在 california 上更低；猜想只得到部分支持。MLP 在 adult、otto 上的最优值落在网格下边缘
+
+## 2026-12-24 ⑥⑦ 关键对比补到 15 个种子：common9
+
+- 目的：⑥⑦ 只有 5 个种子，0.4 个百分点以内的差距不能下结论；把关键配置补到 15 个种子
+- 代码版本：`fc83508bd`（分支 C）
+- 命令：`python bin/course_c.py run --exp 6 7 --n-seeds 15 --workers 6 --name dist=normal dist=uniform r=signs,batch=indep,head=indep r=signs,batch=indep,head=same,dropout=tuned r=signs,batch=shared,head=indep,dropout=tuned`
+- 配置：`exp/course/C/init/dist=*`、`exp/course/C/diversity/r=signs,...` 中的 4 个配置
+- 数据集 / 种子：common9 / 新增种子 5–14，共 510 次训练，无失败。dropout=0 只在 6 个数据集上另外训练，churn、house、sberbank-housing 调好的 dropout 本来就是 0，直接复用
+- 硬件与耗时：1× RTX 4090，6 个进程并发，约 4.2 h
+- 结果：见 `init_sigma_15seeds*.csv`、`diversity_2x2_15seeds*.csv`，对照为 A 的 MLP、TabM（种子 0–14）。其余 ⑥⑦ 配置仍是 5 个种子，见原来的表；两种种子数不混用
+  - ⑥ 相对 MLP 的平均提升：±1 为 2.23%，正态 2.27%，均匀 2.23%；验证集上为 1.56%、1.54%、1.55%
+  - ⑦ 相对 MLP 的平均提升：默认 2.25%，共享批次 1.85%，输出头初始化相同 1.75%，dropout=0 为 2.05%；多样性依次为 8.41%、8.42%、7.95%、12.50%
+  - ⑦ 与 A 的 TabM 相比，明显更差的数据集：共享批次 4 个，输出头相同 5 个，dropout=0 为 4 个；明显更好的都是 0 个
+- 结论 / 问题：
+  - 三种分布没有明显差别；按验证集仍是 ±1 最高，但只差 0.01–0.02 个百分点
+  - 共享批次、输出头相同都会使性能小幅下降，但影响远小于去掉 R 的随机性（5 个种子时为 −2.69%）
+  - 5 个种子时看到的“共享批次多样性更高”（8.87% 对 8.20%）在 15 个种子下消失
+  - 多样性高不等于性能好：dropout=0 的多样性最高，性能反而略低于默认
+  - C 自己跑的 TabM 与 A 的 TabM 相比，9 个数据集都在 1 个标准差以内；之前 sberbank-housing 的差距来自种子太少

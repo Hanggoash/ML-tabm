@@ -346,7 +346,7 @@ D、E 如果要用新选项，由组长把 `model.py`、`lib/deep.py`、`lib/div
 - 分布：±1（默认，即 A 的 TabM）、正态、均匀。
 - 扰动幅度：$r = 1 + \sigma\varepsilon$，$\sigma \in \{0, 0.1, 0.3, 1\}$，$\varepsilon$ 为 ±1 或标准正态。
 - **σ=1 不等于默认设置。** 默认的 r 均值为 0，取 ±1；σ=1 且 ε=±1 时，r 只取 0 或 2，相当于每个子模型随机丢掉约一半特征。
-- 只有 5 个种子，差距在 0.4 个百分点以内时不能下结论（第 7.1 节）。关键对比可用 `--n-seeds 15` 补种子，两边都要补。
+- 默认 5 个种子，差距在 0.4 个百分点以内时不能下结论（第 7.1 节）。⑥ 的正态、均匀和 ⑦ 的 4 个关键配置已补到 15 个种子，另存为 `*_15seeds.csv`。
 
 **⑦ 多样性来源**
 - **σ=0 时子模型并不相同：** k 个输出头各自随机初始化（`model.py` 中的 `NLinear`），它们的梯度会让适配器逐渐分化。因此输出头也作为一个因素。各层偏置的初始值本来就相同，不是多样性的来源。
@@ -371,7 +371,7 @@ D、E 如果要用新选项，由组长把 `model.py`、`lib/deep.py`、`lib/div
 
 ### 交付物（`results/C/`）
 
-- 由 `summarize.py` 生成：`ablation.csv`、`init_sigma.csv`、`diversity_2x2.csv`（各有一份 `*_overall.csv`）、`dead_neurons.csv`、`curves.csv`、`lr_batch.csv`、`lr_batch_best.csv`。
+- 由 `summarize.py` 生成：`ablation.csv`、`init_sigma.csv`、`diversity_2x2.csv`，以及后两者的 `*_15seeds.csv`（各有一份 `*_overall.csv`）、`dead_neurons.csv`、`curves.csv`、`lr_batch.csv`、`lr_batch_best.csv`。
 - 由 `plot.py` 生成，在 `figures/` 下：`ablation`、`init_sigma`、`diversity_2x2`、`training_curves`、`dead_neurons`、`lr_batch`。
 - `LOG.md`：按第 3 节格式记录。
 - 报告写在 Overleaf 的 `sec/5b_init.tex`，PPT 写在“参数实验”一节中 C 的页面。
