@@ -1,0 +1,82 @@
+{
+    "function": "src.model_train.main",
+    "gpus": [
+        "NVIDIA GeForce RTX 4090"
+    ],
+    "config": {
+        "seed": 0,
+        "batch_size": 256,
+        "patience": 16,
+        "n_epochs": -1,
+        "gradient_clipping_norm": 1.0,
+        "amp": true,
+        "eval_batch_size": 1024,
+        "parameter_statistics": false,
+        "head_selection": false,
+        "data": {
+            "cache": true,
+            "path": "data/sberbank-housing",
+            "num_policy": "noisy-quantile",
+            "cat_policy": "ordinal"
+        },
+        "optimizer": {
+            "type": "AdamW",
+            "lr": 0.003,
+            "weight_decay": 0.0
+        },
+        "model": {
+            "arch_type": "tabm",
+            "k": 16,
+            "share_training_batches": false,
+            "backbone": {
+                "type": "MLP",
+                "n_blocks": 1,
+                "d_block": 512,
+                "dropout": 0.1
+            }
+        }
+    },
+    "n_parameters": 320272,
+    "prediction_type": "labels",
+    "epoch_size": 74,
+    "best_step": 222,
+    "metrics": {
+        "val": {
+            "rmse": 0.24458905139148931,
+            "mae": 0.13642090435935583,
+            "r2": 0.6004001737226332,
+            "score": -0.24458905139148931
+        },
+        "test": {
+            "rmse": 0.25109557900291263,
+            "mae": 0.15707497914495344,
+            "r2": 0.5691583117577237,
+            "score": -0.25109557900291263
+        }
+    },
+    "time": "0:00:26.361189",
+    "chunk_size": null,
+    "eval_batch_size": 1024,
+    "capacity_profile": {
+        "gpu": "GPU-4a901371-fbaa-44e2-4a8a-a7d80da7be8d",
+        "gpu_name": "NVIDIA GeForce RTX 4090",
+        "epochs": 19,
+        "steps": 1406,
+        "n_parameters": 320272,
+        "train_loop_wall_seconds": 26.361175760626793,
+        "summed_epoch_train_seconds": 24.487438943237066,
+        "timing_scope": "observed concurrent execution; excludes final export; not standalone speed",
+        "training_peak_allocated_bytes": 151093760,
+        "training_peak_reserved_bytes": 220200960,
+        "validation_peak_allocated_bytes": 151609856,
+        "validation_peak_reserved_bytes": 220200960
+    },
+    "heads": [
+        10,
+        14,
+        3,
+        0,
+        15,
+        2
+    ]
+}

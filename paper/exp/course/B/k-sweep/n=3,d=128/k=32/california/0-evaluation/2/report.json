@@ -1,0 +1,73 @@
+{
+    "function": "src.model_train.main",
+    "gpus": [
+        "NVIDIA GeForce RTX 4090"
+    ],
+    "config": {
+        "seed": 2,
+        "batch_size": 256,
+        "patience": 16,
+        "n_epochs": -1,
+        "gradient_clipping_norm": 1.0,
+        "amp": true,
+        "eval_batch_size": 1024,
+        "parameter_statistics": false,
+        "head_selection": false,
+        "data": {
+            "cache": true,
+            "path": "data/california",
+            "num_policy": "noisy-quantile"
+        },
+        "optimizer": {
+            "type": "AdamW",
+            "lr": 0.003,
+            "weight_decay": 0.03777165108799435
+        },
+        "model": {
+            "arch_type": "tabm",
+            "k": 32,
+            "share_training_batches": false,
+            "backbone": {
+                "type": "MLP",
+                "n_blocks": 3,
+                "d_block": 128,
+                "dropout": 0.1
+            }
+        }
+    },
+    "n_parameters": 70944,
+    "prediction_type": "labels",
+    "epoch_size": 52,
+    "best_step": 13208,
+    "metrics": {
+        "val": {
+            "rmse": 0.45252260088460866,
+            "mae": 0.29069048166275024,
+            "r2": 0.8429469581805111,
+            "score": -0.45252260088460866
+        },
+        "test": {
+            "rmse": 0.4479670292981261,
+            "mae": 0.2982521057128906,
+            "r2": 0.8461032227809508,
+            "score": -0.4479670292981261
+        }
+    },
+    "time": "0:04:23.711465",
+    "chunk_size": null,
+    "eval_batch_size": 1024,
+    "capacity_profile": {
+        "gpu": "GPU-43f9b776-7c71-703c-5dc7-23268b42d952",
+        "gpu_name": "NVIDIA GeForce RTX 4090",
+        "epochs": 270,
+        "steps": 14040,
+        "n_parameters": 70944,
+        "train_loop_wall_seconds": 263.7114742845297,
+        "summed_epoch_train_seconds": 241.10685132816434,
+        "timing_scope": "observed concurrent execution; excludes final export; not standalone speed",
+        "training_peak_allocated_bytes": 72773120,
+        "training_peak_reserved_bytes": 113246208,
+        "validation_peak_allocated_bytes": 72785408,
+        "validation_peak_reserved_bytes": 113246208
+    }
+}

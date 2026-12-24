@@ -1,0 +1,68 @@
+{
+    "function": "src.model_train.main",
+    "gpus": [
+        "NVIDIA GeForce RTX 4090"
+    ],
+    "config": {
+        "seed": 0,
+        "batch_size": 256,
+        "patience": 16,
+        "n_epochs": -1,
+        "gradient_clipping_norm": 1.0,
+        "amp": true,
+        "eval_batch_size": 1024,
+        "parameter_statistics": false,
+        "head_selection": false,
+        "data": {
+            "cache": true,
+            "path": "data/sberbank-housing",
+            "num_policy": "noisy-quantile",
+            "cat_policy": "ordinal"
+        },
+        "optimizer": {
+            "type": "AdamW",
+            "lr": 0.0003,
+            "weight_decay": 0.0
+        },
+        "model": {
+            "arch_type": "tabm",
+            "k": 16,
+            "share_training_batches": false,
+            "backbone": {
+                "type": "MLP",
+                "n_blocks": 3,
+                "d_block": 128,
+                "dropout": 0.1
+            }
+        }
+    },
+    "n_parameters": 131856,
+    "prediction_type": "labels",
+    "epoch_size": 74,
+    "best_step": 2294,
+    "metrics": {
+        "val": {
+            "rmse": 0.24298419198031818,
+            "mae": 0.13268567621707916,
+            "r2": 0.6056268928850428,
+            "score": -0.24298419198031818
+        }
+    },
+    "time": "0:01:10.516119",
+    "chunk_size": null,
+    "eval_batch_size": 1024,
+    "capacity_profile": {
+        "gpu": "GPU-43f9b776-7c71-703c-5dc7-23268b42d952",
+        "gpu_name": "NVIDIA GeForce RTX 4090",
+        "epochs": 47,
+        "steps": 3478,
+        "n_parameters": 131856,
+        "train_loop_wall_seconds": 70.51586854457855,
+        "summed_epoch_train_seconds": 65.39240372180939,
+        "timing_scope": "observed concurrent execution; excludes final export; not standalone speed",
+        "training_peak_allocated_bytes": 134738432,
+        "training_peak_reserved_bytes": 169869312,
+        "validation_peak_allocated_bytes": 134763008,
+        "validation_peak_reserved_bytes": 169869312
+    }
+}
