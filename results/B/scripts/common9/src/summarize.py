@@ -66,6 +66,7 @@ def export(db, plan, destination=None):
             toml = HERE/'configs/realized'/(t['tid']+'.toml')
             val, test, lr = r['metrics']['val'], r['metrics'].get('test', {}), r['config']['optimizer']['lr']
             if t['kind'] == 'timing':
+                r['capacity_profile']['timing_scope'] = 'GPU-exclusive complete training; excludes final export'
                 save(course/'timing'/folder(g)/'0-evaluation'/'0', r, toml)
                 timing.append(dict(key, lr=lr, gpu=t['gpu'], n_parameters=r['n_parameters'], time_s=seconds(r['time']),
                                    epochs=p['epochs'], steps=p['steps'], train_s_per_epoch=p['summed_epoch_train_seconds']/p['epochs'],

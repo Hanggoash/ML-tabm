@@ -19,6 +19,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from course_metrics import COMMON_9, MODEL_STYLE
 from matplotlib import font_manager
+from matplotlib.patheffects import withStroke
 
 OUT = Path('../results/B')
 INK, INK_2, GRID = '#191919', '#666666', '#e4e4e4'
@@ -153,6 +154,33 @@ def main() -> None:
     axes[0].set_ylabel('相对 MLP 的平均提升（%）')
     axes[1].legend(loc='upper left', fontsize=8)
     save(fig, 'shared_vs_independent')
+
+    # ④ 开销随 k 的变化，3 层 × 512，相对 k=1；粗线为 9 个数据集的几何平均
+    cost = {(r['dataset'], int(r['k'])): r for r in load('timing') if r['model'] == 'tabm'}
+    fig, axes = plt.subplots(2, 2, figsize=(7.6, 5.2), sharex=True)
+    fig.subplots_adjust(wspace=0.2, hspace=0.24)
+    panels = [('train_ms_per_step', '(a) 每步训练时间'), ('time_s', '(b) 完整训练时间（仅种子 0）'),
+              ('peak_allocated_mib', '(c) 训练显存峰值'), ('n_parameters', '(d) 参数量')]  # fmt: skip
+    for ax, (column, title) in zip(axes.flat, panels):
+        ratio = {ds: [float(cost[ds, k][column]) / float(cost[ds, 1][column]) for k in KS] for ds in COMMON_9}
+        for i, y in enumerate(ratio.values()):
+            ax.plot(KS, y, color='#c4c4c4', lw=1, zorder=2, label='各数据集' if i == 0 else None)
+        mean = [statistics.geometric_mean(y[i] for y in ratio.values()) for i in range(len(KS))]
+        ax.plot(KS, mean, color=BLUE, marker='o', mec='white', mew=1, zorder=3, label='几何平均')
+        for k in (32, 128):
+            v = mean[KS.index(k)]
+            ax.annotate(f'{v:.2f}×' if v < 10 else f'{v:.1f}×', (k, v), xytext=(-5, 6), ha='right',
+                        textcoords='offset points', fontsize=8,
+                        path_effects=[withStroke(linewidth=2.5, foreground='white')])  # fmt: skip
+        ax.set_yscale('log', base=2)
+        ax.yaxis.set_major_formatter(lambda v, _: f'{v:g}×')
+        k_axis(ax)
+        ax.set_title(title, loc='left')
+    for ax in axes[0]:
+        ax.set_xlabel('')
+    fig.supylabel('相对 k=1 的倍数（对数刻度）', fontsize=9, x=0.045)
+    axes[0, 0].legend(loc='upper left', fontsize=8)
+    save(fig, 'cost_vs_k')
 
 
 if __name__ == '__main__':

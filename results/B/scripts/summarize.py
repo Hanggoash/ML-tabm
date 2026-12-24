@@ -5,6 +5,7 @@
 """
 
 import argparse
+import re
 import statistics
 import sys
 from pathlib import Path
@@ -75,6 +76,31 @@ def ensembles(args) -> list[dict]:
     return rows
 
 
+def timing(args) -> list[dict]:
+    """④ 独占显卡的完整训练，每组只跑种子 0。每步时间只含训练，完整时间还含每轮验证。"""
+    rows = []
+    folders = {'k-sweep': 'tabm', 'tabm-official-k': 'tabm-official', 'tabm-packed-k': 'tabm-packed',
+               'mlp-32seeds': 'mlp'}  # fmt: skip
+    for path in (args.exp / 'timing').rglob('report.json'):
+        r = json.loads(path.read_text())
+        p, model = r['capacity_profile'], r['config']['model']
+        h, m, s = re.fullmatch(r'(\d+):(\d+):([\d.]+)', r['time']).groups()
+        rows.append({
+            'model': folders[path.relative_to(args.exp / 'timing').parts[0]],
+            'dataset': r['config']['data']['path'].split('/')[-1],
+            'n': model['backbone']['n_blocks'], 'd': model['backbone']['d_block'], 'k': model.get('k') or 1,
+            'lr': r['config']['optimizer']['lr'], 'seed': r['config']['seed'],
+            'n_parameters': r['n_parameters'],
+            'time_s': round(int(h) * 3600 + int(m) * 60 + float(s), 3),
+            'epochs': p['epochs'], 'steps': p['steps'],
+            'train_ms_per_step': round(p['summed_epoch_train_seconds'] / p['steps'] * 1000, 4),
+            'peak_allocated_mib': round(p['training_peak_allocated_bytes'] / 2**20, 2),
+            'gpu': ';'.join(r['gpus']),
+        })  # fmt: skip
+    order = list(folders.values())
+    return sorted(rows, key=lambda r: (order.index(r['model']), COMMON_9.index(r['dataset']), r['k']))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--exp', type=Path, default=Path('exp/course/B'))
@@ -90,7 +116,7 @@ def main() -> None:
         for ds in COMMON_9
     ]  # fmt: skip
     for name, data in [('k_sweep', rows), ('k_sweep_overall', overall),
-                       ('ensemble_comparison', third), ('mlp_baseline', mlp)]:  # fmt: skip
+                       ('ensemble_comparison', third), ('mlp_baseline', mlp), ('timing', timing(args))]:  # fmt: skip
         write_csv(args.out / f'{name}.csv', data)
         print(f'已写入 {name}.csv：{len(data)} 行')
     for model in ('tabm', 'tabm-packed', 'mlp-ensemble'):

@@ -9,3 +9,7 @@
 ## 2026-12-24
 
 完成 9 个数据集的 k、宽度、深度实验，以及 TabM、TabM_packed、MLP×k 的对比。汇总表和图位于 `results/B/`，每次训练的配置和结果位于 `paper/exp/course/B/`。计时实验还没跑完。
+
+## 2026-12-24 计时
+
+完成计时实验，硬件为 2 张 RTX 4090（24 GB），每张卡独占运行。结果位于 `results/B/timing.csv`，每次计时的配置和报告位于 `paper/exp/course/B/timing/`。
