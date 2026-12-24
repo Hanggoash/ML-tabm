@@ -706,7 +706,7 @@ def main(
     if lib.get_checkpoint_path(output).exists():
         model.load_state_dict(lib.load_checkpoint(output)['model'])
     report['metrics'], predictions, head_predictions, _ = evaluate(
-        ['train', 'val', 'test'], eval_batch_size
+        list(dataset.parts()), eval_batch_size
     )
     if d_logger is not None:
         d_logger.flush()

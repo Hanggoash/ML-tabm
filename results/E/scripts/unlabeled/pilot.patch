@@ -1,0 +1,41 @@
+--- a/paper/bin/model.py
++++ b/paper/bin/model.py
+@@ -328,6 +328,7 @@
+     #   In case of any issues, try updating PyTorch.
+     amp: NotRequired[bool]  # torch.autocast
+     compile: NotRequired[bool]  # torch.compile
++    unlabeled: NotRequired[dict]
+ 
+ 
+ def main(
+@@ -590,6 +591,9 @@
+     drop_d = config.get('drop_d')
+     assert drop_d is None or (d_logger is not None and grad_scaler is None)
+     d_weight = config.get('d_weight')
++    unlabeled = config.get('unlabeled')
++    assert unlabeled is None or dataset.task.is_regression
++    unlabeled_generator = torch.Generator(device).manual_seed(config['seed'] + 12345)
+     assert d_weight is None or (share_training_batches and drop_d is None)
+ 
+     print()
+@@ -627,6 +631,11 @@
+                     y_pred, Y_train[batch_idx], dataset.task.is_regression, d_weight
+                 )
+             )
++            if unlabeled is not None:
++                u_idx = unlabeled['start'] + torch.randint(
++                    dataset.size('test') - unlabeled['start'], (256,),
++                    generator=unlabeled_generator, device=device)
++                loss = loss + unlabeled['weight'] * apply_model('test', u_idx).var(1, correction=0).mean()
+             if d_logger is not None:
+                 d_logger.after_forward(y_pred, Y_train[batch_idx])
+             if grad_scaler is None:
+@@ -706,7 +715,7 @@
+     if lib.get_checkpoint_path(output).exists():
+         model.load_state_dict(lib.load_checkpoint(output)['model'])
+     report['metrics'], predictions, head_predictions, _ = evaluate(
+-        list(dataset.parts()), eval_batch_size
++        ['train', 'val', 'test'], eval_batch_size
+     )
+     if d_logger is not None:
+         d_logger.flush()

@@ -322,7 +322,7 @@ def transform_cat(
     ).fit(X_cat['train'])
     X_cat = {k: encoder.transform(v) for k, v in X_cat.items()}
     max_values = X_cat['train'].max(axis=0)
-    for part in ['val', 'test']:
+    for part in [x for x in X_cat if x != 'train']:
         part = cast(PartKey, part)
         for column_idx in range(X_cat[part].shape[1]):
             X_cat[part][X_cat[part][:, column_idx] == unknown_value, column_idx] = (
@@ -360,6 +360,32 @@ def standardize_labels(
     )
 
 
+def take_split(
+    dataset: Dataset[np.ndarray], split: str | Path
+) -> Dataset[np.ndarray]:
+    """只使用一部分标签（课程拓展二）。
+
+    split 是 .npz 文件，其中 train、val 是官方训练集、验证集中有标签样本的行号。
+    其余训练样本按行号顺序放进 'pool'，不参与训练，训练结束后和测试集一起预测。
+    """
+    idx = np.load(split)
+    unlabeled = np.setdiff1d(np.arange(dataset.size('train')), idx['train'])
+
+    def take(x: dict[PartKey, np.ndarray]) -> dict[PartKey, np.ndarray]:
+        parts = {
+            'train': x['train'][idx['train']],
+            'val': x['val'][idx['val']],
+            'test': x['test'],
+        }
+        return parts | ({'pool': x['train'][unlabeled]} if len(unlabeled) else {})
+
+    task = dataset.task
+    return Dataset(
+        {k: take(v) for k, v in dataset.data.items()},
+        Task(take(task.labels), task.type_, task.score),
+    )
+
+
 def build_dataset(
     path: str | Path,
     *,
@@ -367,12 +393,15 @@ def build_dataset(
     cat_policy: None | str | CatPolicy = None,
     seed: int = 0,
     cache: bool = False,
+    split: None | str | Path = None,
 ) -> Dataset[np.ndarray]:
     path = Path(path).resolve()
     if cache:
         args = locals()
         args.pop('cache')
         args.pop('path')
+        if split is None:
+            args.pop('split')
         cache_path = env.get_cache_dir() / (
             f'build_dataset__{path.name}__{hashlib.md5(str(args).encode("utf-8")).hexdigest()}.pickle'
         )
@@ -386,6 +415,8 @@ def build_dataset(
         cache_path = None
 
     dataset = Dataset.from_dir(path)
+    if split is not None:
+        dataset = take_split(dataset, split)
     if 'x_num' in dataset.data:
         dataset['x_num'] = transform_num(dataset['x_num'], num_policy, seed)
     if 'x_cat' in dataset.data:
