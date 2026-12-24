@@ -72,10 +72,11 @@ def save(fig, args, name: str) -> None:
     print(f'已写入 figures/{name}.pdf 和 .png')
 
 
-def reference_line(ax, y: float, text: str, va: str = 'bottom') -> None:
+def reference_line(ax, y: float, text: str, va: str = 'bottom', ha: str = 'right') -> None:
     ax.axhline(y, color=INK_2, lw=1.2, ls=(0, (5, 3)), zorder=1.5)
     ax.annotate(
-        text, (1, y), xycoords=('axes fraction', 'data'), ha='right', va=va,
+        text, (0.02 if ha == 'left' else 1, y), xycoords=('axes fraction', 'data'),
+        ha=ha, va=va,
         xytext=(0, 2 if va == 'bottom' else -2), textcoords='offset points',
         fontsize=8, color=INK_2,
     )  # fmt: skip
@@ -141,7 +142,11 @@ def plot_init_sigma(args) -> None:
                 rows['sigma:0' if s == '0' else f'eps:{eps},sigma:{s}'][column] for s in sigmas
             ]
             ax.plot(range(4), y, color=color, marker=marker, mec='white', mew=1, label=label)
-        reference_line(ax, rows[control][column], f'默认 TabM {rows[control][column]:.2f}')
+        # (c) 中参考线右端与数据点重合，因此标在左侧线下
+        reference_line(
+            ax, rows[control][column], f'默认 TabM {rows[control][column]:.2f}',
+            **({'va': 'top', 'ha': 'left'} if column == 'diversity_pct' else {}),
+        )  # fmt: skip
         ax.set_xticks(range(4), sigmas)
         ax.set_xlabel(r'扰动幅度 $\sigma$')
         ax.margins(x=0.08, y=0.16)
