@@ -75,3 +75,9 @@ california、cpu-act 和 house16h 的 RMSE 在三个种子上均有下降，但�
 - 计划与状态：common9，种子 0–14。churn、house、california、adult、diamond、higgs-small、otto 已启动。当前缺组内转换的 ecom-offers 和 sberbank-housing，暂未运行。没有用预实验数据代替。
 - 环境与排错：xk 上 2 张 RTX 4090，每进程单卡。Python 3.11.14、PyTorch 2.5.1+cu124。首次导入时系统 CUDA 库缺少 `__nvJitLinkComplete_12_4`，在训练会话中将虚拟环境的 `nvidia/nvjitlink/lib` 放到库搜索路径开头后恢复。耗时随结果归档，不作速度比较。
 - 验证：`python ../results/D/scripts/test_posthoc.py` 通过。核验划分不相交、特征和标签对应、权重的非负性与归一化、交换子模型顺序的一致性，以及相同预测时回到等权。首批 7 个数据集已分别生成配对报告。
+
+### 2026-12-24 配置核验与复跑范围
+
+- 正式训练代码为 `d57d7deb`。已核验 A 的每份配置与其 Git 记录相符，再对 D 的对应配置逐字段比较。除新增的实验开关外，9 个数据集 × 15 个种子的配置内容完全一致，包括 k、是否共享批次、学习率、网络结构、早停耐心和 AMP。
+- A 的两个 TabReD 配置来自 `tabm/tabred/`，D 使用 `exp/course/D/posthoc/<数据集>/0-evaluation/<种子>.toml`。135 份配置是运行计划，完成情况以两种聚合各自的 `report.json` 和 `DONE` 为准。缺数据的配置留待同一入口补跑。
+- 复核了 7 个公开任务的前两个种子。D 训练出的模型参数量与 A 的 TabM 一致，同一任务的两个种子使用相同的校准划分。原始数据、模型文件和服务器路径均不入库。
