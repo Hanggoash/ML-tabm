@@ -48,8 +48,8 @@ def install_split_reader(lib):
     data_module = lib.data
 
     def path_and_info(path):
-        path = Path(lib.get_path(path))
-        if not path.is_relative_to(PAPER/'data'):
+        path = Path(lib.get_path(path)).resolve()
+        if not path.is_relative_to((PAPER/'data').resolve()):
             raise ValueError('GBDT input must be Task A prepared data')
         return path, json.loads((path/'info.json').read_text())
 

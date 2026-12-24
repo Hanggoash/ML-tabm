@@ -102,6 +102,7 @@ def main():
         raise ValueError('Official function did not finish all required artifacts')
     report['execution'] = {
         'schema': 'gbdt-devices-v1', 'device': args.device, 'host': socket.gethostname(),
+        'worker_id': os.environ.get('TABM_WORKER_ID'),
         'platform': platform.platform(), 'repository': row['repository'],
         'task': args.task, 'base_config_sha256': digest(base),
         'executed_config_sha256': digest(config), 'source_sha256': row['source_sha256'],

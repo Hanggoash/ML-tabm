@@ -14,8 +14,7 @@ STAGE = ROOT / 'paper/local/a-local-runner'
 SERVICES = {
     'queue': ('queue_gbdt_local_a.py', STAGE / 'queue.lock', []),
     'recorder': ('record_local_a.py', ROOT / 'paper/local/a-stage-recorder/daemon.lock', []),
-    'publisher': ('publish_local_a.py', ROOT / 'paper/local/a-stage-publisher/daemon.lock',
-                  ['--http-proxy', 'http://127.0.0.1:7897']),
+    'publisher': ('publish_local_a.py', ROOT / 'paper/local/a-stage-publisher/daemon.lock', []),
 }
 
 

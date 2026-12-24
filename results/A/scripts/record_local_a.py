@@ -13,6 +13,13 @@ from gbdt_execution_a import atomic_json
 
 ROOT = Path(__file__).resolve().parents[3]
 LOCAL_GROUPS = (
+    ('将1574个已核验缺失种子无重叠分配至两台Mac并接收完整原始输出', (
+        'results/A/scripts/prepare_dual_mac_a.py', 'results/A/scripts/queue_gbdt_dual_a.py',
+        'results/A/scripts/coordinate_dual_mac_a.py', 'results/A/scripts/start_dual_mac_a.py',
+        'results/A/scripts/check_dual_mac_a.py', 'results/A/gbdt_dual_assignments.json',
+        'results/A/DUAL_MAC_RUN.md', 'results/A/logs/gbdt_dual_preparation.json')),
+    ('汇总双机CPU结果并保留原始设备来源与未完成项', (
+        'results/A/logs/gbdt_dual_status.json',)),
     ('接续最终备份中的2011个缺失GBDT种子到本机CPU并验证原始数据与环境', (
         'results/A/scripts/prepare_local_resume_a.py', 'results/A/scripts/queue_gbdt_local_a.py',
         'results/A/scripts/check_local_resume_a.py', 'results/A/gbdt_local_execution_plan.json',
