@@ -1,0 +1,50 @@
+--- a/paper/bin/model.py
++++ b/paper/bin/model.py
+@@ -27,6 +27,7 @@
+ 
+ import lib
+ import lib.d_log
++import lib.semi
+ import lib.data
+ import lib.deep
+ import lib.env
+@@ -294,6 +295,7 @@
+     d_log: NotRequired[KWArgs]  # 课程拓展二：梯度日志，见 lib/d_log.py；默认关闭
+     drop_d: NotRequired[KWArgs]  # 从第 epoch 轮起，params 指定的参数不再使用 D 的梯度
+     d_weight: NotRequired[float]  # 训练损失改为 L_col + d_weight * D；默认为官方的 L_ind
++    semi: NotRequired[dict]  # 用没标签的样本帮助训练，见 lib/semi.py；默认不用
+     # NOTE
+     # Please, read these notes before using AMP and/or `torch.compile`.
+     #
+@@ -417,6 +419,22 @@
+     if lib.is_dataparallel_available():
+         model = nn.DataParallel(model)
+ 
++    semi = config.get('semi')
++    if semi is not None:
++        semi = lib.semi.Unlabeled(
++            model,
++            dataset.data,
++            regression_label_stats,
++            semi,
++            config['seed'],
++            config.get('amp', False),
++        )
++        if semi.kind == 'pretrain':
++            report['pretrain'] = semi.pretrain(
++                config['optimizer'], config.get('gradient_clipping_norm')
++            )
++            print('pretrain:', report['pretrain'])
++
+     # >>> Training
+     step = 0
+     batch_size = config['batch_size']
+@@ -627,6 +645,8 @@
+                     y_pred, Y_train[batch_idx], dataset.task.is_regression, d_weight
+                 )
+             )
++            if semi is not None:
++                loss = loss + semi.loss(apply_model, loss_fn)
+             if d_logger is not None:
+                 d_logger.after_forward(y_pred, Y_train[batch_idx])
+             if grad_scaler is None:
