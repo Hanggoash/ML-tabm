@@ -2826,3 +2826,10 @@
 - 训练报告：15；集成报告：0。
 - 可复查证据：`results/A/milestones/declared-gbdt-xgboost-8bf3f269f1bc.json`。
 - 本地细粒度历史保留，GitHub以里程碑组织新增提交。
+
+## GBDT对照完成：xgboost / why/regression-num-medium-1-cpu_act，15种子
+
+- 本地来源：`2e2122a5f875f55852847a8095a0545e36d5a5cc`。
+- 训练报告：15；集成报告：0。
+- 可复查证据：`results/A/milestones/declared-gbdt-xgboost-9295d0f612dc.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。
