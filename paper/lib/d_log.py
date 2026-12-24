@@ -1,7 +1,9 @@
 """课程拓展二：训练时记录 L_ind = L_col + D 两部分的梯度和更新。
 
 在配置中加入 [d_log] 后由 bin/model.py 调用，要求子模型共享训练批次。
-只读取模型和优化器状态，不改参数，也不消耗全局随机数。
+记录时只读取模型和优化器状态，不改参数，也不消耗全局随机数。
+drop_d 和 weighted_loss 会改变训练：前者把所选参数的梯度换成 L_col 的梯度，
+后者把训练损失换成 L_col + weight * D。
 """
 
 import datetime
@@ -32,6 +34,15 @@ def collective_loss(y_pred: Tensor, y_true: Tensor, is_regression: bool) -> Tens
     return F.nll_loss(log_probs, y_true)
 
 
+def weighted_loss(
+    y_pred: Tensor, y_true: Tensor, is_regression: bool, weight: float
+) -> Tensor:
+    """L_col + weight * D。weight = 1 时等于 L_ind，weight = 0 时等于 L_col。"""
+    loss_col = collective_loss(y_pred, y_true, is_regression)
+    loss_ind = individual_loss(y_pred, y_true, is_regression)
+    return loss_col + weight * (loss_ind - loss_col)
+
+
 class DLogger:
     """记录 L_ind = L_col + D 中两部分的大小、梯度方向，以及各自对参数更新的贡献。
 
@@ -41,6 +52,8 @@ class DLogger:
     d_grads.npz   诊断步（前 dense_steps 步逐步，之后每 diag_every 步）：
                   对每个参数张量，保存 VECTORS 中各向量的两两内积 gram。
     d_epochs.npz  每轮：官方 evaluate() 给出的平均预测和各子模型的验证、测试指标。
+
+    epochs_only=True 时不记录梯度，d_steps.npz 每轮只记一行（该轮结束时）。
     """
 
     VECTORS = (
@@ -81,6 +94,7 @@ class DLogger:
         dense_steps: int = 200,
         diag_every: int = 50,
         control: bool = False,
+        epochs_only: bool = False,
         snapshot_epochs: tuple | list = (0, 1, 5, 10, 20, 50, 100, 150, 200),
     ) -> None:
         self.output = output
@@ -90,6 +104,7 @@ class DLogger:
         self.dense_steps = dense_steps
         self.diag_every = diag_every
         self.control = control
+        self.epochs_only = epochs_only
         if control:
             self.VECTORS = self.VECTORS + self.CONTROL_VECTORS
         self.snapshot_epochs = frozenset(snapshot_epochs)
@@ -170,6 +185,8 @@ class DLogger:
 
     def after_forward(self, y_pred: Tensor, y_true: Tensor) -> None:
         """在 loss.backward() 之前调用；复用同一次前向，因此 dropout 掩码相同。"""
+        if self.epochs_only:
+            return
         loss_col = collective_loss(y_pred, y_true, self.is_regression)
         loss_ind = individual_loss(y_pred, y_true, self.is_regression)
         self._batch_losses = (loss_ind.detach(), loss_col.detach())
@@ -183,9 +200,20 @@ class DLogger:
                 loss_half * half / y_pred.shape[1], self.parameters, retain_graph=True
             )
 
+    def drop_d(self, params: str) -> None:
+        """去掉所选参数上 D 的梯度，只留 L_col 的梯度。在梯度裁剪之前调用。
+
+        params: shared 为各层共享的 W；member 为 R、S、B 和输出头；all 为全部。
+        """
+        assert params in ('all', 'shared', 'member') and not self.epochs_only
+        for name, p, g_col in zip(self.names, self.parameters, self._batch_col):
+            shared = name.startswith('backbone.') and name.endswith('.weight')
+            if params == 'all' or shared == (params == 'shared'):
+                p.grad.copy_(g_col)
+
     def before_step(self, step: int) -> None:
         """在梯度裁剪之后、optimizer.step() 之前调用。"""
-        if step >= self.dense_steps and step % self.diag_every:
+        if self.epochs_only or (step >= self.dense_steps and step % self.diag_every):
             return
         training = self.model.training
         self.model.eval()
@@ -209,6 +237,8 @@ class DLogger:
 
     @torch.no_grad()
     def after_step(self, grad_norm, optimizer) -> None:
+        if self.epochs_only:
+            return
         predictions = self._predict()
         self._log_step(predictions, grad_norm)
         self._previous = predictions
@@ -276,6 +306,10 @@ class DLogger:
 
     def on_epoch(self, epoch: int, step: int, y: dict, head_predictions: dict) -> None:
         """head_predictions 来自官方 evaluate()：原始单位的预测或正类概率，(n, k)。"""
+        if self.epochs_only and epoch > 0:
+            predictions = self._predict()
+            self._log_step(predictions, grad_norm=math.nan)
+            self._previous = predictions
         row = {'epoch': epoch, 'step': step}
         for part, p in head_predictions.items():
             p, target = p.astype('float64'), y[part]
@@ -313,13 +347,14 @@ class DLogger:
         self.grads = {
             k: [torch.as_tensor(x).cpu() for x in v] for k, v in self.grads.items()
         }
-        np.savez(
-            self.output / 'd_grads.npz',
-            names=self.names,
-            sizes=[p.numel() for p in self.parameters],
-            vectors=self.VECTORS,
-            **{k: torch.stack(v).numpy() for k, v in self.grads.items()},
-        )
+        if self.grads:
+            np.savez(
+                self.output / 'd_grads.npz',
+                names=self.names,
+                sizes=[p.numel() for p in self.parameters],
+                vectors=self.VECTORS,
+                **{k: torch.stack(v).numpy() for k, v in self.grads.items()},
+            )
         np.savez(self.output / 'd_epochs.npz', **self.epochs)
 
     def _write_meta(self, probe_size: int) -> None:

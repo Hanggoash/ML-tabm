@@ -292,6 +292,8 @@ class Config(TypedDict):
     gradient_clipping_norm: NotRequired[float]
     parameter_statistics: NotRequired[bool]
     d_log: NotRequired[KWArgs]  # 课程拓展二：梯度日志，见 lib/d_log.py；默认关闭
+    drop_d: NotRequired[KWArgs]  # 从第 epoch 轮起，params 指定的参数不再使用 D 的梯度
+    d_weight: NotRequired[float]  # 训练损失改为 L_col + d_weight * D；默认为官方的 L_ind
     # NOTE
     # Please, read these notes before using AMP and/or `torch.compile`.
     #
@@ -585,6 +587,10 @@ def main(
         d_logger.on_epoch(
             0, 0, dataset.task.labels, evaluate(['val', 'test'], eval_batch_size)[2]
         )
+    drop_d = config.get('drop_d')
+    assert drop_d is None or (d_logger is not None and grad_scaler is None)
+    d_weight = config.get('d_weight')
+    assert d_weight is None or (share_training_batches and drop_d is None)
 
     print()
     timer.run()
@@ -614,7 +620,13 @@ def main(
         for batch_idx in tqdm(batches, desc=f'Epoch {step // epoch_size} Step {step}'):
             optimizer.zero_grad()
             y_pred = apply_model('train', batch_idx)
-            loss = loss_fn(y_pred, Y_train[batch_idx])
+            loss = (
+                loss_fn(y_pred, Y_train[batch_idx])
+                if d_weight is None
+                else lib.d_log.weighted_loss(
+                    y_pred, Y_train[batch_idx], dataset.task.is_regression, d_weight
+                )
+            )
             if d_logger is not None:
                 d_logger.after_forward(y_pred, Y_train[batch_idx])
             if grad_scaler is None:
@@ -629,6 +641,9 @@ def main(
                 for k, v in lib.deep.compute_parameter_stats(model).items():
                     writer.add_scalars(k, v, step, timer.elapsed())
                     del k, v
+
+            if drop_d is not None and step >= drop_d['epoch'] * epoch_size:
+                d_logger.drop_d(drop_d['params'])
 
             grad_norm = math.nan
             if gradient_clipping_norm is not None:
