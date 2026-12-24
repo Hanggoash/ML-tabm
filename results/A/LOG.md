@@ -2553,3 +2553,10 @@
 - 训练报告：15；集成报告：0。
 - 可复查证据：`results/A/milestones/declared-gbdt-xgboost-96acd6f35cc6.json`。
 - 本地细粒度历史保留，GitHub以里程碑组织新增提交。
+
+## GBDT对照完成：xgboost / why/regression-cat-medium-3-analcatdata_supreme，15种子
+
+- 本地来源：`8b64edf9f5f24adc32f3206f4503e52074eda526`。
+- 训练报告：15；集成报告：0。
+- 可复查证据：`results/A/milestones/declared-gbdt-xgboost-a1a8a04eed55.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。
