@@ -11,6 +11,10 @@ from pathlib import Path
 import platform
 import socket
 import sys
+
+# Avoid recreating disposable bytecode on the constrained training volume.
+sys.dont_write_bytecode = True
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 import uuid
 
 from gbdt_execution_a import atomic_json, digest, execution_config, report_matches, task_id

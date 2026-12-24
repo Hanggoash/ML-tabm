@@ -21,9 +21,34 @@ UNSUPPORTED = ('rsm on gpu is supported', 'not supported on gpu', 'gpu support',
                'cuda tree learner was not enabled', 'supports symmetric trees')
 
 
+def group_priorities(tasks):
+    """Finish small remaining groups before spreading new outputs across all groups."""
+    result = {}
+    for task in tasks:
+        row = task['row']
+        key = (row['model'], row['dataset_split'])
+        if key in result:
+            continue
+        evaluation = (ROOT / row['config']).parent
+        completed, footprints = 0, []
+        for seed in range(15):
+            output = evaluation / str(seed)
+            if not (output / 'DONE').is_file():
+                continue
+            completed += 1
+            paths = [output / 'model.pickle', output / 'predictions.npz']
+            if all(path.is_file() for path in paths):
+                footprints.append(sum(path.stat().st_size for path in paths))
+        per_seed = max(footprints, default=64 * 1024**2)
+        result[key] = (per_seed * (15 - completed), -completed,
+                       ('xgboost', 'lightgbm', 'catboost').index(row['model']), row['dataset_split'])
+    return result
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--workers', type=int, default=2)
+    p.add_argument('--order', choices=('seed', 'group'), default='seed')
     a = p.parse_args()
     if a.workers not in (1, 2):
         p.error('Use one or two GPU workers')
@@ -33,6 +58,9 @@ def main():
     status_path = ROOT/'results/A/logs/gbdt_gpu_queue_status.json'
     tasks = [t for t in plan['tasks'] if t['device'] == 'gpu']
     known = {t['id'] for t in tasks}
+    priorities = group_priorities(tasks) if a.order == 'group' else {}
+    if a.order == 'group':
+        tasks = [t for t in tasks if not (((ROOT / t['row']['config']).parent / str(t['seed']) / 'DONE').is_file())]
     running, completed, failed, fallback, blocked_groups = {}, [], [], [], set()
     stage.mkdir(parents=True, exist_ok=True)
     with (stage/'gpu.lock').open('a') as lock, (ROOT/'results/A/logs/gbdt_queue.lock').open('a') as oldlock:
@@ -52,8 +80,14 @@ def main():
                     if task['device'] == 'gpu' and task['id'] not in known:
                         tasks.append(task)
                         known.add(task['id'])
-                tasks.sort(key=lambda t:(t.get('exclusive') is not True,t['seed'],t['row']['dataset_split'],
-                                         ('xgboost','lightgbm','catboost').index(t['row']['model'])))
+                if a.order == 'group':
+                    if any((t['row']['model'], t['row']['dataset_split']) not in priorities for t in tasks):
+                        priorities.update(group_priorities(tasks))
+                    tasks.sort(key=lambda t:(t.get('exclusive') is not True,
+                               priorities[(t['row']['model'],t['row']['dataset_split'])],t['seed']))
+                else:
+                    tasks.sort(key=lambda t:(t.get('exclusive') is not True,t['seed'],t['row']['dataset_split'],
+                                             ('xgboost','lightgbm','catboost').index(t['row']['model'])))
                 stopping = stopping or dt.datetime.now(ZONE) >= training_cutoff() or (stage/'STOP_GPU').exists()
                 draining = (stage/'DRAIN_GPU').exists()
                 for pid, (proc, task, log, stream) in list(running.items()):
@@ -112,6 +146,7 @@ def main():
                     resources = resource_state()
                     gpu_free = int(subprocess.check_output(['nvidia-smi', '--query-gpu=memory.free', '--format=csv,noheader,nounits'], text=True).splitlines()[0])
                 atomic_json(status_path, {'checked_at': dt.datetime.now(ZONE).isoformat(),
+                    'ordering_policy':a.order,
                     'execution_plan_revision': plan.get('updated_at',plan['created_at']),
                     'state': 'running' if running else 'waiting_for_resources',
                     'active': [{'pid': pid, 'task': value[1]['id']} for pid,value in running.items()],
@@ -127,6 +162,7 @@ def main():
                     interrupted.append(task['id'])
                 stream.close()
             atomic_json(status_path, {'checked_at':dt.datetime.now(ZONE).isoformat(),
+                'ordering_policy':a.order,
                 'execution_plan_revision': plan.get('updated_at',plan['created_at']),
                 'state':'stopped_for_backup' if stopping else 'drained' if draining else 'completed_with_failures' if failed else 'completed',
                 'completed_seeds':completed,'remaining_seeds':len(tasks),'unfinished_active':interrupted,
