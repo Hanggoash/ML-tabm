@@ -301,9 +301,10 @@ python tools/course_metrics.py compare --datasets common9 --seeds 5 --baseline m
 - 数据集：第 7.1 节的 `common9`。
 - 基础配置：`paper/exp/tabm/<数据集>/0-evaluation/0.toml`，即官方调好的 TabM 超参数。每次只改要研究的部分。
 - 对照组：A 跑的 MLP 和 TabM。
-- 与基础配置相比，另有两处统一改动，都不影响训练和指标：
+- 与基础配置相比，另有三处统一改动，都不影响训练过程：
   - `head_selection = false`，不额外计算 TabM[B]、TabM[G]，与 A 一致；
-  - `report_diversity = true`，在 `report.json` 中记录多样性。
+  - `report_diversity = true`，在 `report.json` 中记录多样性；
+  - `eval_batch_size = 4096`（官方默认 32768），避免多进程并发时显存不足。
 
 ### 实验清单
 

@@ -102,6 +102,9 @@ def base_config(dataset: str) -> dict:
     """官方调好的 TabM 配置。C 的 ⑤⑥⑦⑨ 都在此基础上每次只改一处。"""
     config = load_official_config('tabm', dataset)
     assert config['seed'] == 0 and config['model']['arch_type'] == 'tabm'
+    # 官方默认 32768，单个进程评估时最多占 13 GB 显存，多进程并发会显存不足。
+    # 只影响评估时一次送入多少样本，不影响训练。
+    config['eval_batch_size'] = 4096
     # 以下两项只影响训练结束后的额外输出，不影响训练和指标。
     config['head_selection'] = False  # 不需要 TabM[B]、TabM[G]；与 A 的设置一致
     config['report_diversity'] = True
