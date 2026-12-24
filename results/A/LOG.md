@@ -2616,3 +2616,10 @@
 - 训练报告：15；集成报告：0。
 - 可复查证据：`results/A/milestones/declared-gbdt-xgboost-d5d6c936dd6b.json`。
 - 本地细粒度历史保留，GitHub以里程碑组织新增提交。
+
+## GBDT对照完成：xgboost / why/classif-num-medium-2-phoneme，15种子
+
+- 本地来源：`8b64edf9f5f24adc32f3206f4503e52074eda526`。
+- 训练报告：15；集成报告：0。
+- 可复查证据：`results/A/milestones/declared-gbdt-xgboost-d825c6cc2e73.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。
