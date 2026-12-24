@@ -62,3 +62,16 @@ california、cpu-act 和 house16h 的 RMSE 在三个种子上均有下降，但�
 ![OpenML 上每个种子的加权与等权差值](figures/openml_seed_deltas.png)
 
 `runs.csv` 的 `val` 是两种方法共用的原模型选参分数。`summary.csv` 的 `strict_win` 和 `strict_loss` 均以等权 TabM 为对照。预实验没有记录回归 R²，未计算相对 MLP 的提升或跨任务排名。子模型编号从 0 开始，只在同一训练实例内有意义。
+
+## 2026-12-24 正式实验设计与启动（D，训练后加权）
+
+**研究问题**　固定 TabM 的训练参数和检查点后，能否只利用校准样本给 32 个子模型分配不同的权重，从而提高未见样本上的预测质量？
+
+**一个创新点对应一个实验**　D 在官方 TabM 上实现了带等权正则的连续权重学习。原实现提供了最优子模型和贪心选子集，本实验直接优化全部子模型的非负权重，允许权重为零，总和为 1。每次训练只产生一个检查点。对照组用算术平均，实验组使用校准后的权重，二者使用完全相同的子模型预测。D 的工作包括接入官方训练、隔离校准样本、实现三类任务的加权、配对核验和跨种子分析。基线配置与原始基线成绩由 A 提供。
+
+- 版本与配置来源：D 基于 `6d56dda3`，方法和运行脚本随本条记录提交。A 分支 `2631e607` 的 `paper/exp/course/A/tabm/` 中 common9 的 135 份配置已逐一核对，D 仅新增 `course_d_weighting = true`。分类按标签分层，回归随机划分。固定随机种子 2025，将官方验证集一半用于早停，另一半用于校准。训练集、测试集和模型超参数不变。原超参数沿用已有调参结果，校准集仅与本次早停隔离。
+- 方法：恢复早停选中的检查点后拟合权重。分类用混合概率的负对数似然，回归用按训练标签标准化后的均方误差。两者都加 $0.05\sum_j(w_j-1/32)^2$，沿用预实验的系数。SLSQP 从等权开始优化。训练期间只评价早停集，权重确定后再评价测试集。A 的全验证集早停结果作为外部参照，不能将与 A 的差值全部归因于加权。
+- 运行：在 `paper/` 下用 `CUDA_VISIBLE_DEVICES=0 python bin/course_d_run.py --group 0` 和 `CUDA_VISIBLE_DEVICES=1 python bin/course_d_run.py --group 1`。单次命令为 `python bin/model.py exp/course/D/posthoc/<数据集>/0-evaluation/<种子>.toml`。同目录的 `0-evaluation` 与 `0-weighted-evaluation` 分别记录等权、加权结果。未启用开关时，官方入口保持原行为。
+- 计划与状态：common9，种子 0–14。churn、house、california、adult、diamond、higgs-small、otto 已启动。当前缺组内转换的 ecom-offers 和 sberbank-housing，暂未运行。没有用预实验数据代替。
+- 环境与排错：xk 上 2 张 RTX 4090，每进程单卡。Python 3.11.14、PyTorch 2.5.1+cu124。首次导入时系统 CUDA 库缺少 `__nvJitLinkComplete_12_4`，在训练会话中将虚拟环境的 `nvidia/nvjitlink/lib` 放到库搜索路径开头后恢复。耗时随结果归档，不作速度比较。
+- 验证：`python ../results/D/scripts/test_posthoc.py` 通过。核验划分不相交、特征和标签对应、权重的非负性与归一化、交换子模型顺序的一致性，以及相同预测时回到等权。首批 7 个数据集已分别生成配对报告。
