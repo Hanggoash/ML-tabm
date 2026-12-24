@@ -5,3 +5,7 @@
 ## 2026-12-23
 
 完成 9 个数据集全配置实验的调度运行代码，位于 `results/B/scripts/common9/`，正在运行。
+
+## 2026-12-24
+
+完成 9 个数据集的 k、宽度、深度实验，以及 TabM、TabM_packed、MLP×k 的对比。汇总表和图位于 `results/B/`，每次训练的配置和结果位于 `paper/exp/course/B/`。计时实验还没跑完。
