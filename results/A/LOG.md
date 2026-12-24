@@ -2763,3 +2763,10 @@
 - 训练报告：15；集成报告：0。
 - 可复查证据：`results/A/milestones/declared-gbdt-xgboost-5aae1f5dc6b3.json`。
 - 本地细粒度历史保留，GitHub以里程碑组织新增提交。
+
+## GBDT对照完成：xgboost / why/classif-cat-medium-1-KDDCup09_upselling，15种子
+
+- 本地来源：`2e2122a5f875f55852847a8095a0545e36d5a5cc`。
+- 训练报告：15；集成报告：0。
+- 可复查证据：`results/A/milestones/declared-gbdt-xgboost-5bbc49e4d6e4.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。
