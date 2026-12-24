@@ -1,0 +1,80 @@
+{
+    "function": "bin.model.main",
+    "gpus": [
+        "NVIDIA GeForce RTX 4090"
+    ],
+    "config": {
+        "seed": 108,
+        "batch_size": 128,
+        "patience": 40,
+        "n_epochs": -1,
+        "gradient_clipping_norm": 1.0,
+        "amp": true,
+        "eval_batch_size": 4096,
+        "parameter_statistics": false,
+        "head_selection": false,
+        "data": {
+            "cache": false,
+            "path": "data/house",
+            "num_policy": "noisy-quantile",
+            "split": "exp/course/E/label/start/house/0-evaluation/8.npz"
+        },
+        "optimizer": {
+            "type": "AdamW",
+            "lr": 0.00426725554229699,
+            "weight_decay": 0.014579531645605904
+        },
+        "model": {
+            "arch_type": "tabm",
+            "k": 32,
+            "backbone": {
+                "type": "MLP",
+                "n_blocks": 5,
+                "d_block": 816,
+                "dropout": 0.0
+            }
+        },
+        "d_log": {
+            "epochs_only": true,
+            "snapshot_epochs": []
+        },
+        "semi": {
+            "kind": "pseudo",
+            "rows": "low",
+            "teacher": "exp/course/E/label/start/house/0-evaluation/8/head_predictions.npz"
+        }
+    },
+    "n_parameters": 3068704,
+    "prediction_type": "labels",
+    "epoch_size": 8,
+    "best_step": 104,
+    "metrics": {
+        "train": {
+            "rmse": 19045.74283140461,
+            "mae": 12355.6162109375,
+            "r2": 0.806817889213562,
+            "score": -19045.74283140461
+        },
+        "val": {
+            "rmse": 31532.70606846168,
+            "mae": 16297.8115234375,
+            "r2": 0.6307013034820557,
+            "score": -31532.70606846168
+        },
+        "test": {
+            "rmse": 36347.55606639874,
+            "mae": 17286.365234375,
+            "r2": 0.5423660278320312,
+            "score": -36347.55606639874
+        },
+        "pool": {
+            "rmse": 35482.21954726057,
+            "mae": 17251.048828125,
+            "r2": 0.5466153621673584,
+            "score": -35482.21954726057
+        }
+    },
+    "time": "0:00:34.743377",
+    "chunk_size": null,
+    "eval_batch_size": 4096
+}

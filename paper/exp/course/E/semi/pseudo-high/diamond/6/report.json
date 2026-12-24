@@ -1,0 +1,81 @@
+{
+    "function": "bin.model.main",
+    "gpus": [
+        "NVIDIA GeForce RTX 4090"
+    ],
+    "config": {
+        "seed": 106,
+        "batch_size": 128,
+        "patience": 40,
+        "n_epochs": -1,
+        "gradient_clipping_norm": 1.0,
+        "amp": true,
+        "eval_batch_size": 4096,
+        "parameter_statistics": false,
+        "head_selection": false,
+        "data": {
+            "cache": false,
+            "path": "data/diamond",
+            "num_policy": "noisy-quantile",
+            "cat_policy": "ordinal",
+            "split": "exp/course/E/label/start/diamond/0-evaluation/6.npz"
+        },
+        "optimizer": {
+            "type": "AdamW",
+            "lr": 0.0009534451847577199,
+            "weight_decay": 0.0
+        },
+        "model": {
+            "arch_type": "tabm",
+            "k": 32,
+            "backbone": {
+                "type": "MLP",
+                "n_blocks": 5,
+                "d_block": 368,
+                "dropout": 0.0
+            }
+        },
+        "d_log": {
+            "epochs_only": true,
+            "snapshot_epochs": []
+        },
+        "semi": {
+            "kind": "pseudo",
+            "rows": "high",
+            "teacher": "exp/course/E/label/start/diamond/0-evaluation/6/head_predictions.npz"
+        }
+    },
+    "n_parameters": 728768,
+    "prediction_type": "labels",
+    "epoch_size": 8,
+    "best_step": 936,
+    "metrics": {
+        "train": {
+            "rmse": 0.09478164821211578,
+            "mae": 0.06117803975939751,
+            "r2": 0.9919221997261047,
+            "score": -0.09478164821211578
+        },
+        "val": {
+            "rmse": 0.17873048935961883,
+            "mae": 0.09202079474925995,
+            "r2": 0.962920606136322,
+            "score": -0.17873048935961883
+        },
+        "test": {
+            "rmse": 0.18764048518870424,
+            "mae": 0.09485047310590744,
+            "r2": 0.9646496772766113,
+            "score": -0.18764048518870424
+        },
+        "pool": {
+            "rmse": 0.18786155095062151,
+            "mae": 0.09579235315322876,
+            "r2": 0.9644147157669067,
+            "score": -0.18786155095062151
+        }
+    },
+    "time": "0:00:55.761428",
+    "chunk_size": null,
+    "eval_batch_size": 4096
+}
