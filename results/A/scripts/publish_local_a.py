@@ -30,9 +30,16 @@ def publication_due(previous, now, interval=PUSH_INTERVAL, force=False):
 
 
 def command(args, cwd, env=None):
+    if args[0] == 'git':
+        args = [args[0], '-c', 'http.version=HTTP/1.1', *args[1:]]
     try:
         return subprocess.run(args, cwd=cwd, env=env, check=True, text=True,
-                              capture_output=True, timeout=90).stdout.strip()
+                              capture_output=True, timeout=300 if 'push' in args else 90).stdout.strip()
+    except subprocess.TimeoutExpired as error:
+        detail = error.stderr or ''
+        if isinstance(detail, bytes):
+            detail = detail.decode(errors='replace')
+        raise RuntimeError('Git operation timed out: ' + detail[-1500:]) from None
     except subprocess.CalledProcessError as error:
         raise RuntimeError(f'{args[0]} {args[1]} failed: {error.stderr.strip()}') from None
 

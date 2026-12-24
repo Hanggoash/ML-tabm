@@ -83,7 +83,7 @@ def prepare():
         'assignments': {h: sorted(ids) for h, ids in assignments.items()},
         'scheduling_weight_totals': loads, 'scheduling_weight_note':
             'Planning heuristic from completed Mac CPU reports and official runtime ratios; not an efficiency result or ETA guarantee.',
-        'workers_per_host': 1, 'overlap': 0, 'optional_experiments': False,
+        'workers_per_host': {'primary': 1, 'mini111': 3}, 'overlap': 0, 'optional_experiments': False,
         'monitor_until': '2026-12-25T07:00:00+08:00', 'stop_training_at_monitor_deadline': False}
     atomic_json(path, result)
     for host, ids in result['assignments'].items():
@@ -91,12 +91,17 @@ def prepare():
         config = {'host_id': host, 'execution_root': str(root),
             'assignment_sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
             'assigned_seed_ids': ids, 'plan': 'results/A/gbdt_local_execution_plan.json',
-            'memory_reserve_gib': 3, 'disk_reserve_gib': 10, 'workers': 1,
+            'memory_reserve_gib': 3, 'disk_reserve_gib': 10, 'workers': 1 if host == 'primary' else 3,
+            'memory_per_worker_gib': 1.5,
             'environment': {} if host == 'primary' else {
                 'DYLD_LIBRARY_PATH': '/Users/jason/TabM/runtime/lib',
                 'DYLD_FALLBACK_LIBRARY_PATH': '/Users/jason/TabM/runtime/lib:/usr/lib'},
             'shared_cpu_lock': str(Path('/Volumes/Jason512/TabM/ML-tabm/paper/local/a-hybrid/cpu.lock'))
                 if host == 'primary' else None}
+        if host == 'mini111':
+            eligible = [t for t in missing if t['id'] in set(ids) and t['row']['model'] == 'xgboost']
+            config['first_task'] = min(eligible, key=lambda t: sum(p.stat().st_size for p in
+                (ROOT / 'paper' / t['row']['data_directory']).glob('X_*_train.npy')))['id']
         atomic_json(ROOT / f'paper/local/a-dual-host/{host}/host.json', config)
     inventory = json.loads(Path('/Volumes/Jason512/TabM/ML-tabm/paper/local/a-hybrid/data-inventory.json').read_text())
     atomic_json(ROOT / 'paper/local/a-dual-host/transfer/data-inventory.json', inventory)

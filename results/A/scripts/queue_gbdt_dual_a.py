@@ -61,7 +61,7 @@ def receipt(task, config, stage):
 
 def run(config_path):
     config = json.loads(config_path.read_text())
-    if ROOT != Path(config['execution_root']) or config['workers'] != 1:
+    if ROOT != Path(config['execution_root']) or config['workers'] < 1:
         raise RuntimeError('Expected configured dedicated single-worker root')
     if subprocess.check_output(['git', 'branch', '--show-current'], cwd=ROOT, text=True).strip() != 'A':
         raise RuntimeError('Expected A')
@@ -84,7 +84,7 @@ def run(config_path):
     failed = previous.get('failed', {})
     blocked = set(previous.get('blocked_groups', []))
     stopping = False
-    active = None
+    active = {}
     def stop(*_):
         nonlocal stopping
         stopping = True
@@ -103,11 +103,47 @@ def run(config_path):
             if task['id'] in finished:
                 receipt(task, config, stage)
         remaining = ordered([t for t in tasks if t['id'] not in finished])
+        first = config.get('first_task')
+        if first is not None and first not in owned:
+            raise RuntimeError('First verification task is outside the assignment')
+        if first is not None:
+            remaining.sort(key=lambda t: t['id'] != first)
+        per_worker = config.get('memory_per_worker_gib', 1.5)
+
+        def ready_tasks():
+            return [t for t in remaining if t['id'] not in failed and
+                    t['row']['model'] + '/' + t['row']['dataset_split'] not in blocked]
+
+        def launch(task):
+            if output(task).exists():
+                raise RuntimeError('Unfinished target exists; inspect before restarting: ' + task['id'])
+            remaining.remove(task)
+            log = stage / 'logs' / (task['id'].replace('/', '__') + '.log')
+            log.parent.mkdir(parents=True, exist_ok=True)
+            for path in ('tmp', 'cache', 'matplotlib'):
+                (stage / path).mkdir(exist_ok=True)
+            environment = os.environ | config['environment'] | {
+                'CUDA_VISIBLE_DEVICES': '', 'PYTHONDONTWRITEBYTECODE': '1',
+                'OMP_NUM_THREADS': '1', 'OPENBLAS_NUM_THREADS': '1', 'MKL_NUM_THREADS': '1',
+                'TMPDIR': str(stage / 'tmp'), 'XDG_CACHE_HOME': str(stage / 'cache'),
+                'MPLCONFIGDIR': str(stage / 'matplotlib'), 'TABM_WORKER_ID': config['host_id']}
+            command = [str(ROOT / f'paper/local/a-gbdt-{task["row"]["repository"]}-env/bin/python'), '-u',
+                str(ROOT / 'results/A/scripts/gbdt_hybrid_worker_a.py'), '--plan', str(plan_path),
+                '--task', task['id'], '--device', 'cpu']
+            stream = log.open('a')
+            process = subprocess.Popen(['nice', '-n', '10', *command], cwd=ROOT, env=environment,
+                stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT, start_new_session=True)
+            active[task['id']] = process, task, log, stream
+            print('DUAL_STARTED ' + task['id'] + ' pid=' + str(process.pid), flush=True)
+
         try:
             while True:
-                if active and active[0].poll() is not None:
-                    process, task, log, stream = active
+                for task_id in list(active):
+                    process, task, log, stream = active[task_id]
+                    if process.poll() is None:
+                        continue
                     stream.close()
+                    del active[task_id]
                     if process.returncode == 0 and valid(task):
                         receipt(task, config, stage)
                         finished.add(task['id'])
@@ -117,34 +153,18 @@ def run(config_path):
                             'error': log.read_text(errors='replace')[-4000:]}
                         blocked.add(task['row']['model'] + '/' + task['row']['dataset_split'])
                         print('DUAL_FAILED ' + task['id'], flush=True)
-                    active = None
                 stopping = stopping or (stage / 'STOP').exists()
                 available = resources()
-                ready = [t for t in remaining if t['id'] not in failed and
-                         t['row']['model'] + '/' + t['row']['dataset_split'] not in blocked]
-                if not stopping and not active and ready and available['memory_reclaimable_gib'] >= config['memory_reserve_gib'] \
-                        and available['free_disk_gib'] >= config['disk_reserve_gib']:
-                    task = ready[0]
-                    if output(task).exists():
-                        raise RuntimeError('Unfinished target exists; inspect before restarting: ' + task['id'])
-                    remaining.remove(task)
-                    log = stage / 'logs' / (task['id'].replace('/', '__') + '.log')
-                    log.parent.mkdir(parents=True, exist_ok=True)
-                    for path in ('tmp', 'cache', 'matplotlib'):
-                        (stage / path).mkdir(exist_ok=True)
-                    environment = os.environ | config['environment'] | {
-                        'CUDA_VISIBLE_DEVICES': '', 'PYTHONDONTWRITEBYTECODE': '1',
-                        'OMP_NUM_THREADS': '1', 'OPENBLAS_NUM_THREADS': '1', 'MKL_NUM_THREADS': '1',
-                        'TMPDIR': str(stage / 'tmp'), 'XDG_CACHE_HOME': str(stage / 'cache'),
-                        'MPLCONFIGDIR': str(stage / 'matplotlib'), 'TABM_WORKER_ID': config['host_id']}
-                    command = [str(ROOT / f'paper/local/a-gbdt-{task["row"]["repository"]}-env/bin/python'), '-u',
-                        str(ROOT / 'results/A/scripts/gbdt_hybrid_worker_a.py'), '--plan', str(plan_path),
-                        '--task', task['id'], '--device', 'cpu']
-                    stream = log.open('a')
-                    process = subprocess.Popen(['nice', '-n', '10', *command], cwd=ROOT, env=environment,
-                        stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT, start_new_session=True)
-                    active = process, task, log, stream
-                    print('DUAL_STARTED ' + task['id'] + ' pid=' + str(process.pid), flush=True)
+                live = json.loads(config_path.read_text())
+                max_workers = live.get('workers', config['workers'])
+                reserve = live.get('memory_reserve_gib', config['memory_reserve_gib'])
+                per_worker_now = live.get('memory_per_worker_gib', per_worker)
+                ready = ready_tasks()
+                while (not stopping and len(active) < max_workers and ready
+                       and available['memory_reclaimable_gib'] >= reserve + per_worker_now * len(active)
+                       and available['free_disk_gib'] >= config['disk_reserve_gib']):
+                    launch(ready.pop(0))
+                ready = ready_tasks()
                 state = 'stopping' if stopping else 'running' if active else 'waiting_for_resources' if ready \
                     else 'completed_with_failures' if len(finished) != len(tasks) else 'completed'
                 status = {'schema': 'gbdt-dual-worker-v1', 'checked_at': dt.datetime.now().astimezone().isoformat(),
@@ -152,17 +172,22 @@ def run(config_path):
                     'state': state, 'pid': os.getpid(), 'assigned_seeds': len(tasks),
                     'completed_seeds': len(finished), 'pending_seeds': len(tasks) - len(finished),
                     'completed_seed_ids': sorted(finished), 'failed': failed, 'blocked_groups': sorted(blocked),
-                    'active': {'pid': active[0].pid, 'task': active[1]['id'], 'log': str(active[2])} if active else None,
-                    'resources': available, 'workers': 1, 'device': 'cpu', 'optional_experiments': False}
+                    'active': [{'pid': v[0].pid, 'task': v[1]['id'], 'log': str(v[2])} for v in active.values()],
+                    'resources': available, 'workers': max_workers, 'device': 'cpu',
+                    'memory_per_worker_gib': per_worker_now, 'memory_reserve_gib': reserve, 'optional_experiments': False}
                 atomic_json(state_path, status)
-                if active is None and (stopping or not ready):
+                if not active and (stopping or not ready):
                     break
                 time.sleep(5)
         finally:
-            if active and active[0].poll() is None:
-                os.killpg(active[0].pid, signal.SIGTERM)
-                active[0].wait(timeout=30)
-                active[3].close()
+            for process, task, log, stream in active.values():
+                if process.poll() is None:
+                    os.killpg(process.pid, signal.SIGTERM)
+                    try:
+                        process.wait(timeout=30)
+                    except subprocess.TimeoutExpired:
+                        pass
+                stream.close()
 
 
 if __name__ == '__main__':

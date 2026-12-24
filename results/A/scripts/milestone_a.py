@@ -35,7 +35,7 @@ REPRO.update({'runtime_policy_a.py','renew_runtime_a.py','check_runtime_renewal_
               'watch_gpu_queue_a.py','check_runtime_stability_a.py'})
 REPRO.add('assess_gbdt_devices_a.py')
 REPRO.update({'prepare_dual_mac_a.py', 'queue_gbdt_dual_a.py', 'coordinate_dual_mac_a.py',
-              'start_dual_mac_a.py', 'check_dual_mac_a.py'})
+              'start_dual_mac_a.py', 'check_dual_mac_a.py', 'verify_dual_mac_a.py'})
 REPRO.update({'gbdt_execution_a.py','gbdt_hybrid_worker_a.py','queue_gbdt_gpu_a.py','coordinate_gbdt_a.py','receive_gbdt_cpu_a.py'})
 REPRO.update({'prepare_local_resume_a.py', 'queue_gbdt_local_a.py', 'check_local_resume_a.py',
               'record_local_a.py', 'publish_local_a.py', 'start_local_a.py', 'patrol_local_a.py'})

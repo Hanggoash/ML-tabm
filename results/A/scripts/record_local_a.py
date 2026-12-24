@@ -17,6 +17,7 @@ LOCAL_GROUPS = (
         'results/A/scripts/prepare_dual_mac_a.py', 'results/A/scripts/queue_gbdt_dual_a.py',
         'results/A/scripts/coordinate_dual_mac_a.py', 'results/A/scripts/start_dual_mac_a.py',
         'results/A/scripts/check_dual_mac_a.py', 'results/A/gbdt_dual_assignments.json',
+        'results/A/scripts/verify_dual_mac_a.py',
         'results/A/DUAL_MAC_RUN.md', 'results/A/logs/gbdt_dual_preparation.json')),
     ('汇总双机CPU结果并保留原始设备来源与未完成项', (
         'results/A/logs/gbdt_dual_status.json',)),

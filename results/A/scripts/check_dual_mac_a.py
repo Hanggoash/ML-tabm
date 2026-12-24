@@ -24,8 +24,11 @@ def main():
         try:
             status = reader()
             assert set(status.get('completed_seed_ids', [])) <= owners[host]
-            if status.get('active'):
-                assert status['active']['task'] in owners[host]
+            workers = status.get('active') or []
+            if isinstance(workers, dict):
+                workers = [workers]
+            for worker in workers:
+                assert worker['task'] in owners[host]
             result['hosts'][host] = {k: v for k, v in status.items() if k != 'completed_seed_ids'}
         except Exception as error:
             result['hosts'][host] = {'error': str(error)}

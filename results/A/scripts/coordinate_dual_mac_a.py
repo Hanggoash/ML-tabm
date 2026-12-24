@@ -41,8 +41,11 @@ def local_status():
     status = json.loads(path.read_text())
     status['process_alive'] = alive(status.get('pid'))
     status['status_age_seconds'] = time.time() - path.stat().st_mtime
-    if status.get('active'):
-        worker = status['active']
+    workers = status.get('active') or []
+    if isinstance(workers, dict):
+        workers = [workers]
+    status['active'] = workers
+    for worker in workers:
         worker['process_alive'] = alive(worker.get('pid'))
         log = Path(worker['log'])
         worker['log_bytes'] = log.stat().st_size if log.exists() else 0
@@ -59,8 +62,10 @@ if p.exists():
     try: os.kill(v.get('pid',0),0); v['process_alive']=True
     except ProcessLookupError: v['process_alive']=False
     v['status_age_seconds']=time.time()-p.stat().st_mtime
-    if v.get('active'):
-        a=v['active']; log=Path(a['log'])
+    workers=v.get('active') or []
+    if isinstance(workers,dict): workers=[workers]
+    for a in workers:
+        log=Path(a['log'])
         try: os.kill(a['pid'],0); a['process_alive']=True
         except ProcessLookupError: a['process_alive']=False
         a['log_bytes']=log.stat().st_size if log.exists() else 0
@@ -170,8 +175,12 @@ def cycle():
     if not set(primary.get('completed_seed_ids', [])) <= set(assignment['assignments']['primary']):
         raise RuntimeError('Primary violated assignment')
     for host, observed in [('primary', primary), ('mini111', mini)]:
-        if observed.get('active') and observed['active']['task'] not in assignment['assignments'][host]:
-            raise RuntimeError('Active worker violates ownership: ' + host)
+        workers = observed.get('active') or []
+        if isinstance(workers, dict):
+            workers = [workers]
+        for worker in workers:
+            if worker['task'] not in assignment['assignments'][host]:
+                raise RuntimeError('Active worker violates ownership: ' + host)
     done = {id_ for id_, task in tasks.items() if completed(task)}
     hosts = {}
     failed = {}
