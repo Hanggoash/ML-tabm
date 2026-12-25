@@ -2931,3 +2931,10 @@
 - 训练报告：15；集成报告：0。
 - 可复查证据：`results/A/milestones/declared-gbdt-xgboost-63c9dcba0587.json`。
 - 本地细粒度历史保留，GitHub以里程碑组织新增提交。
+
+## GBDT对照完成：xgboost / why/classif-cat-large-0-road-safety，15种子
+
+- 本地来源：`c30ad8c238e7dee3d0e790474108946955d8fe86`。
+- 训练报告：15；集成报告：0。
+- 可复查证据：`results/A/milestones/declared-gbdt-xgboost-a7d51d203ec6.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。
