@@ -147,3 +147,9 @@ python tools/course_metrics.py compare --datasets common9 --seeds "$n" --baselin
 - 结果：[配对判定](common9_15seeds/comparison.csv)、[四模型汇总](common9_15seeds/overall.csv)、[逐种子权重](common9_15seeds/weights.csv)、[图表](common9_15seeds/README.md)。9 个任务各 15 个种子，加权改善 89 组、持平 3 组、下降 43 组。按第 7.2 节规则，9 个任务均无明显差异。相对 A 的 MLP，D 的等权和加权平均提升分别为 2.12% 和 2.15%，差约 0.03 个百分点。这里回归使用 R²，主指标比较仍用 RMSE。
 - 稳定性：sberbank-housing 在 5 个种子时达到组内判据，15 个种子时 RMSE 从等权的 0.2442 ± 0.0020 变为加权的 0.2439 ± 0.0026，优势未能保持。ecom-offers 有 13/15 次改善，ROC-AUC 平均增加 0.0004，平均有效子模型数为 5.89。仅根据权重集中程度无法推断加权收益。
 - 个人贡献：D 设计并实现冻结检查点后的连续权重学习，隔离早停与校准样本，核对 135 份配置、执行双卡队列、检查两种聚合的输出，并用逐种子差值和权重分布解释收益边界。原模型来自 TabM，外部基线来自 A，统计判据和公共脚本来自小组。结论限于本次固定划分、正则系数和 9 个任务，尚无充分证据建议普遍替换等权平均。
+
+## 2026-12-25 报告第 4.1 节与逐种子对照图
+
+- D 将训练后加权整理为一个配对实验，写明固定检查点、隔离早停集和校准集、比较等权与加权的步骤。结果表和正文数字来自 `88d6cc7a` 的 [15 种子汇总](common9_15seeds/)，前 5 个种子的结果与 [5 种子汇总](common9_5seeds/) 对照。
+- 在 `paper/` 下运行 `python ../results/D/scripts/plot_seed_effects.py`，以本地 CPU 读取 [pairs.csv](common9_15seeds/pairs.csv)，检查每个任务的种子编号和 RMSE 差值，输出 [报告图](figures/D-seeds.pdf) 和 [预览图](figures/D-seeds.png)。本次未新增训练，绘图脚本生成的 PDF 与在线报告使用的图逐字节一致。
+- 差值为等权 RMSE 减去加权 RMSE。种子 0–4 与 5–14 的平均差值在 sberbank-housing 上分别为 +0.002239 和 −0.000716，在 house 上分别为 +9.727770 和 −56.138278。这是同一批训练的分段分析，不能据前 5 个种子推断持续收益。
