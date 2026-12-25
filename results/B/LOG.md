@@ -13,3 +13,7 @@
 ## 2026-12-24 计时
 
 完成计时实验，硬件为 2 张 RTX 4090（24 GB），每张卡独占运行。结果位于 `results/B/timing.csv`，每次计时的配置和报告位于 `paper/exp/course/B/timing/`。
+
+## 2026-12-25
+
+参数实验补跑种子 5–14，目前共计 15 个种子。改动的运行代码位于 `results/B/scripts/common9-seeds5-14/`，其余与 `common9/` 相同，正在运行。
