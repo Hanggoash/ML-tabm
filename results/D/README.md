@@ -1,22 +1,32 @@
 # D · TabM 子模型的训练后加权
 
-**同一个训练好的 TabM，换一组聚合权重会更准吗？** 在 7 个公开任务、每个 15 个种子的实验中，加权在 68 组改善、3 组持平、34 组下降。按组内判据，7 个任务都没有明显差异。两个 TabReD 任务已完成[输入核验](common9_inputs.csv)，另有 30 组待训练。
+**固定同一个训练好的 TabM，学习一组权重能比等权平均更准吗？** 在 common9 的 9 个任务上，每个任务运行 15 个种子，共 135 组配对。加权改善 89 组、持平 3 组、下降 43 组。**按组内均值和标准差判据，9 个任务都没有明显差异。** 现有结果支持保留等权平均作为默认方案。
 
-[15 个种子的结果表](public7_15seeds/README.md) · [实验日志](LOG.md) · [逐种子结果](public7_15seeds/pairs.csv) · [全部权重](public7_15seeds/weights.csv) · [报告用 PDF](figures/public7_15seeds.pdf)
+[完整结果表](common9_15seeds/README.md) · [逐种子差值](common9_15seeds/pairs.csv) · [全部权重](common9_15seeds/weights.csv) · [四模型总体表](common9_15seeds/overall.csv) · [报告用 PDF](figures/common9_15seeds.pdf) · [实验日志](LOG.md)
 
-![同一检查点的逐种子差值](figures/public7_15seeds.png)
+![9 个任务每个 15 个种子的配对差值](figures/common9_15seeds.png)
 
-每个点表示一个种子，菱形表示均值。零点右侧表示加权后改善。各行刻度不同，准确率差使用百分点，RMSE 差使用目标变量原单位。
+每个点表示一个种子，菱形表示均值。零点右侧表示加权后改善。各行刻度不同，准确率差用百分点，RMSE 降幅和 ROC-AUC 差使用各自的原单位。
 
-## 实验设计和分工
+## 一个创新点，一组配对实验
 
-D 将官方验证集按固定种子拆成早停集和校准集。恢复同一最佳检查点后，在校准集上学习 32 个非负、和为 1 的权重。分类优化混合概率的负对数似然，回归优化标准化后的均方误差，两者均惩罚权重过度偏离等权。测试集只用于最终报告。
+D 在 TabM 训练结束后冻结模型，用校准集学习 32 个非负、总和为 1 的连续权重。每个种子只训练一次。对照组给每个子模型分配 1/32 的权重，实验组对同一批预测应用学到的权重。两组的训练参数、最佳检查点和测试样本完全相同。
 
-| D 的工作 | 可复查材料 |
+官方验证集按固定种子 2025 分成早停集和校准集，分类按标签分层。早停集选择检查点，校准集拟合权重。分类最小化混合概率的负对数似然，回归最小化标准化后的均方误差，均加入系数为 0.05 的惩罚项，限制权重过度偏离等权。测试集只用于最后评价。
+
+## 哪些发现值得报告
+
+- **扩大种子数改变了房价任务的判断。** sberbank-housing 在[前 5 个种子](common9_5seeds/README.md)上 RMSE 平均下降 0.0022，达到组内判据。扩到 15 个种子后，8 次改善、7 次下降，平均降幅缩到 0.0003，优势未能保持。
+- **改善频率和改善幅度有区别。** ecom-offers 有 13/15 个种子的 ROC-AUC 提高，但均值只从 0.5941 增至 0.5945。平均有效子模型数为 5.89，权重集中度较高。预测时仍需计算全部 32 个子模型。
+- **与 A 的对照。** 在 9 个任务、各 15 个种子上，相对 A 的 MLP，A 的原始 TabM 平均提升 2.23%，D 的等权和加权分别提升 2.12% 和 2.15%。回归的相对提升按 R² 计算。A 用完整验证集早停，D 预留一半用于校准，只有 D 内部的配对比较能单独反映加权的影响。
+
+## D 的贡献与复核入口
+
+| 工作 | 材料 |
 | :-- | :-- |
-| 设计同一检查点的等权和加权对照 | [训练入口](../../paper/bin/model.py)中的 `course_d_weighting` 开关、[校准方法](../../paper/bin/course_d_weights.py) |
-| 对齐 A 的配置并隔离校准集 | [原始配置与报告](../../paper/exp/course/D/posthoc/)、[测试](scripts/test_posthoc.py) |
-| 运行 105 次训练，核对 210 份配对报告 | [运行脚本](../../paper/bin/course_d_run.py)、[逐次成绩](public7_15seeds/runs.csv) |
-| 分析跨种子稳定性与权重集中程度 | [汇总脚本](scripts/analyze_posthoc.py)、[判定表](public7_15seeds/comparison.csv) |
+| 设计并实现训练后连续加权，在官方入口加入默认关闭的开关 | [训练入口](../../paper/bin/model.py) · [权重拟合与配对评估](../../paper/bin/course_d_weights.py) · [方法测试](scripts/test_posthoc.py) |
+| 对齐 A 的配置，检查输入和校准划分 | [输入核验脚本](scripts/check_inputs.py) · [样本量与划分指纹](common9_inputs.csv) |
+| 在两张 RTX 4090 上完成 135 次训练，核验 270 份报告 | [运行脚本](../../paper/bin/course_d_run.py) · [配置与原始报告](../../paper/exp/course/D/posthoc/) · [逐次成绩](common9_15seeds/runs.csv) |
+| 复核 4320 个权重，分析跨种子变化和权重集中度 | [分析脚本](scripts/analyze_posthoc.py) · [配对判定](common9_15seeds/comparison.csv) · [与 A 的分任务比较](common9_15seeds/summary.csv) |
 
-[前 5 个种子](public7_5seeds/README.md)包含在 15 个种子的结果中。[早期 OpenML 预实验](openml_pilot/)使用不同划分，单独保留。sberbank-housing 和 ecom-offers 的数据及配置已核验，当前成绩仅覆盖其余 7 项。
+前 5 个种子包含在 15 个种子中。[7 个公开任务的阶段记录](public7_15seeds/README.md)是完整结果的子集。[OpenML 预实验](openml_pilot/)使用不同划分，单独归档。不同种子复用同一任务的测试集，135 组配对不能按 135 个独立数据集解读。
