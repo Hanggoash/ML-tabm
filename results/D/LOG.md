@@ -132,3 +132,10 @@ python tools/course_metrics.py compare --datasets common9 --seeds "$n" --baselin
 ```
 
 - [配对结果](common9_5seeds/README.md)与[四模型总体表](common9_5seeds/overall.csv)：9 个任务各 5 个种子共 45 组，加权改善 33 组、下降 12 组。sberbank-housing 的 RMSE 从 0.2457 ± 0.0027 降至 0.2435 ± 0.0017，达到组内判据。ecom-offers 的 ROC-AUC 平均增加 0.0002，没有明显差异。继续沿用原方案复核全部 15 个种子。
+
+## 2026-12-25 完成 common9 全部 135 次训练
+
+- 目的：增加种子数，检查 sberbank-housing 前 5 个种子上的改善是否稳定。方法 `d57d7deb`，配置 `72cf9204`，输入检查 `62ccf811`，前 5 个种子结果 `858106ca`。沿用上文两个队列、同样的模型及正则系数，未根据前 5 个种子的测试结果做调整。
+- 硬件和耗时：两张 RTX 4090 各运行一个训练进程。北京时间 19:01:13 启动，ecom-offers 在 19:05:06 完成，sberbank-housing 在 19:05:09 完成。两个任务 30 次训练共历时 3 分 56 秒，含前 5 个种子。报告计时合计 286.69 秒，包含并行时段。此处只记录运行过程，不作速度比较。
+- 产出：本阶段补交两个任务种子 5–14 的 20 组结果。两条队列的缺失及失败列表均为空。[原始目录](../../paper/exp/course/D/posthoc/)现有 135 份配置、270 份报告及对应的 270 个完成标记。每个检查点只训练一次，两种聚合共用预测。9 个数据集、15 个种子对应 4320 个校准权重。
+- 复核：再次运行 `python ../results/D/scripts/check_inputs.py`，指纹表逐字节一致。使用公共脚本对 D 的两组报告执行 `compare --datasets common9 --seeds 15`，以等权为基准，不允许缺失。两个补充任务上等权和加权均无明显差异。sberbank-housing 的 RMSE 平均降幅收窄为 0.0003，ecom-offers 的 ROC-AUC 平均增加 0.0004。
