@@ -153,3 +153,9 @@ python tools/course_metrics.py compare --datasets common9 --seeds "$n" --baselin
 - D 将训练后加权整理为一个配对实验，写明固定检查点、隔离早停集和校准集、比较等权与加权的步骤。结果表和正文数字来自 `88d6cc7a` 的 [15 种子汇总](common9_15seeds/)，前 5 个种子的结果与 [5 种子汇总](common9_5seeds/) 对照。
 - 在 `paper/` 下运行 `python ../results/D/scripts/plot_seed_effects.py`，以本地 CPU 读取 [pairs.csv](common9_15seeds/pairs.csv)，检查每个任务的种子编号和 RMSE 差值，输出 [报告图](figures/D-seeds.pdf) 和 [预览图](figures/D-seeds.png)。本次未新增训练，绘图脚本生成的 PDF 与在线报告使用的图逐字节一致。
 - 差值为等权 RMSE 减去加权 RMSE。种子 0–4 与 5–14 的平均差值在 sberbank-housing 上分别为 +0.002239 和 −0.000716，在 house 上分别为 +9.727770 和 −56.138278。这是同一批训练的分段分析，不能据前 5 个种子推断持续收益。
+
+## 2026-12-25 报告第 4.1 节定稿与配对误差复核
+
+- D 在同一组正式实验中对比“同一检查点上的聚合收益”和“预留校准集后的完整流程”，并用回归残差与预测改变量分解均方误差的变化。仅凭汇总 RMSE 无法反推出逐样本的两个分量。
+- 数据来自 `88d6cc7a` 的 [逐种子结果](common9_15seeds/pairs.csv) 和 [基线汇总](common9_15seeds/summary.csv)。在 `paper/` 下用本地 CPU 运行 `python ../results/D/scripts/plot_paired_rmse.py`，未追加训练。[三联图 PDF](figures/D-paired.pdf) · [PNG](figures/D-paired.png)。新版图保留 `b7c63bee` 的两项分段对照，新增 california 的同种子散点。
+- california 的 15 对等权与加权 RMSE 的皮尔逊相关系数为 0.949918。14 次改善，等权减加权的均值为 0.000607，差值的样本标准差为 0.000544。等权均值 0.444318，加权均值 0.443711。A 的完整验证集早停基线均值为 0.442432。配对改善没有使整套流程超过该基线，且跨流程差异无法单独归因于加权。
