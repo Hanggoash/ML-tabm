@@ -12,8 +12,8 @@
 | A | `A` | Baseline 复现 | `results/A/` |
 | B | `B` | 参数实验：规模与容量 | `results/B/` |
 | C | `C` | 参数实验：初始化与多样性 | `results/C/` |
-| D | `D` | 拓展一 | `results/D/` |
-| E | `E` | 拓展二 | `results/E/` |
+| D | `D` | 拓展一：TabM 子模型的训练后加权 | `results/D/` |
+| E | `E` | 拓展二：训练损失中 $D$ 的作用 | `results/E/` |
 
 规则：
 
