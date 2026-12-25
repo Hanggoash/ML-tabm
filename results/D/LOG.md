@@ -115,3 +115,20 @@ california、cpu-act 和 house16h 的 RMSE 在三个种子上均有下降，但�
 - 复核命令：在 `paper/` 下执行 `python ../results/D/scripts/check_inputs.py > local/inputs9.csv`，再执行 `diff -u ../results/D/common9_inputs.csv local/inputs9.csv`。同时执行 `python ../results/D/scripts/test_posthoc.py`，2 项测试通过。稀疏检出缺少官方结果，改在临时目录按 Git 文件指纹核验官方报告后运行 `tools/course_metrics.py check`，通过论文图 2 的 46 个数据集自检。
 - 结果：sberbank-housing 的 4827 个验证样本分为 2413 个早停样本和 2414 个校准样本，ecom-offers 的 24261 个验证样本分为 12130 个早停样本和 12131 个校准样本。此前 210 份报告均与重建的划分一致。
 - 状态：本阶段在本地 CPU 上核验输入，无新增训练机时。xk 会话断开后需要重新登录。此时已有 105/135 组结果，两个 TabReD 任务的 30 组尚未运行，不能计入训练成绩。
+
+## 2026-12-25 common9 前 5 个种子配对实验
+
+- 目的：将同一套训练后加权方法扩展到组内两个 TabReD 任务，检验它在房价回归和优惠响应预测上的表现。训练入口 `d57d7deb`，配置 `72cf9204`，输入核验 `62ccf811`。原先 7 个任务的结果直接复用。
+- 运行：恢复 xk 登录并核对传输文件的 SHA-256 后，在 `paper/` 分别运行 `CUDA_VISIBLE_DEVICES=0 python bin/course_d_run.py --group 0` 和 `CUDA_VISIBLE_DEVICES=1 python bin/course_d_run.py --group 1`。两张 RTX 4090 各运行一个队列，按两种聚合的完成标记跳过 105 次已完成的训练。使用上一阶段环境，种子 0–14 连续运行。
+- 前 5 个种子：北京时间 19:01:13 至 19:02:38，两条队列均完成种子 0–4。新增 10 次训练、20 份报告，单次报告时间合计 99.09 秒，含并行时段。未做独占计时。
+- 汇总：在 `paper/` 运行 `python ../results/D/scripts/analyze_posthoc.py --a-runs local/runs-A.csv --seeds 5`。从 A 的 `2631e607` 取出对应的 MLP 和 TabM 原始报告及完成标记并逐项核对 Git 文件指纹。使用下列公共命令独立复算四模型结果，逐行核对分数、模型参数量、排名及判定，并保存其 `overall.csv`。其中 `a` 指向取出的 A 数据目录，`n` 为种子数。
+
+```bash
+a=local/check_A9/exp/course/A
+n=5
+python tools/course_metrics.py compare --datasets common9 --seeds "$n" --baseline mlp \
+  mlp="$a/mlp" tabm="$a/tabm" tabm-uniform=exp/course/D/posthoc \
+  tabm-weighted=exp/course/D/posthoc@0-weighted-evaluation --out-dir "local/check4-$n"
+```
+
+- [配对结果](common9_5seeds/README.md)与[四模型总体表](common9_5seeds/overall.csv)：9 个任务各 5 个种子共 45 组，加权改善 33 组、下降 12 组。sberbank-housing 的 RMSE 从 0.2457 ± 0.0027 降至 0.2435 ± 0.0017，达到组内判据。ecom-offers 的 ROC-AUC 平均增加 0.0002，没有明显差异。继续沿用原方案复核全部 15 个种子。
