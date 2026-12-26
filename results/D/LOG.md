@@ -159,3 +159,11 @@ python tools/course_metrics.py compare --datasets common9 --seeds "$n" --baselin
 - D 在同一组正式实验中对比“同一检查点上的聚合收益”和“预留校准集后的完整流程”，并用回归残差与预测改变量分解均方误差的变化。仅凭汇总 RMSE 无法反推出逐样本的两个分量。
 - 数据来自 `88d6cc7a` 的 [逐种子结果](common9_15seeds/pairs.csv) 和 [基线汇总](common9_15seeds/summary.csv)。在 `paper/` 下用本地 CPU 运行 `python ../results/D/scripts/plot_paired_rmse.py`，未追加训练。[三联图 PDF](figures/D-paired.pdf) · [PNG](figures/D-paired.png)。新版图保留 `b7c63bee` 的两项分段对照，新增 california 的同种子散点。
 - california 的 15 对等权与加权 RMSE 的皮尔逊相关系数为 0.949918。14 次改善，等权减加权的均值为 0.000607，差值的样本标准差为 0.000544。等权均值 0.444318，加权均值 0.443711。A 的完整验证集早停基线均值为 0.442432。配对改善没有使整套流程超过该基线，且跨流程差异无法单独归因于加权。
+
+## 2026-12-26 拓展一汇报图表与逐种子复核
+
+- 徐文熙（D）基于分支 D 的 `88d6cc7a` 汇总和 `f02907be` 配对分析，在本地 CPU 上复核 9 个任务、种子 0–14 的 135 组预测与 4320 个权重。本次没有新增训练。
+- 从 `paper/` 运行 `python3 ../results/D/scripts/slide_metrics.py`，按数据集核对种子、权重归一化、有效成员数和改善次数。输出与在线汇报中 D 的数字逐项一致。[三页图表、源文件和独立编译步骤](figures/slides/)。
+- 个人贡献包括按名次统计子模型权重、绘制隔离早停与校准的配对流程、将全部 135 组结果与分段 RMSE 放在同一页。ecom-offers 的平均最大权重为 27.14%，diamond 为 3.83%。两者分别有 13 和 14 次改善，权重集中本身不能保证更高的改善频率。
+- 135 组中 89 组改善、43 组下降、3 组持平。sberbank-housing 上前 5 个种子的平均 RMSE 降幅为 0.0022，后 10 个为 −0.0007，合计仅 0.0003。按论文附录 D.3，9 个任务均无明显差异。沿用成员 E 的版式和组内统计口径，原始 TabM 及 MLP 基线来自成员 A。
+- 独立预览稿首次编译时本机缺少 TeX Gyre Termes，改为优先使用 Times New Roman，缺少该字体时回退到默认衬线字体。单独三页与小组版均已编译核对。
