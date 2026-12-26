@@ -2959,3 +2959,10 @@
 - 训练报告：15；集成报告：0。
 - 可复查证据：`results/A/milestones/declared-gbdt-xgboost-07928ff86363.json`。
 - 本地细粒度历史保留，GitHub以里程碑组织新增提交。
+
+## GBDT对照完成：xgboost / tabred/delivery-eta，15种子
+
+- 本地来源：`cf43d33f094d4c4a5ccfad42368a367b1b736f70`。
+- 训练报告：15；集成报告：0。
+- 可复查证据：`results/A/milestones/declared-gbdt-xgboost-663af884d085.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。
