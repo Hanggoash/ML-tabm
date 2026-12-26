@@ -1,0 +1,63 @@
+% 徐文熙。各次训练将 32 个权重降序排列，再对相同名次取均值。
+% 来源：results/D/common9_15seeds/weights.csv 和 pairs.csv。
+\figfont\songti\color{navy}
+{\small\kaishu 原论文用贪心法选出子集再取平均。我们让模型在校准集上学习每个成员的权重。\par}
+\vspace{0.8mm}
+{\centering
+\begin{tikzpicture}[x=1mm,y=1mm,every node/.style={inner sep=0pt}]
+\fill[band] (44,0) rectangle (89,18);
+\node at (21,11.5) {\fontsize{11}{12}\selectfont $\displaystyle \hat y_u=\frac{1}{k}\sum_{j=1}^k f_j(x)$};
+\node at (66.5,11.5) {\fontsize{11}{12}\selectfont $\displaystyle \hat y_w=\sum_{j=1}^k {\color{Dblue}w_j} f_j(x)$};
+\node at (113.5,11.5) {\normalsize $\displaystyle w_j\geq 0,\quad\sum_{j=1}^k w_j=1$};
+\begin{scope}[font=\fontsize{8.5}{10}\selectfont]
+\node at (21,3) {默认等权，$k=\resDK$};
+\node at (66.5,3) {训练后学习权重};
+\node at (113.5,3) {所有样本共用一组权重};
+\end{scope}
+\end{tikzpicture}\par}
+\vspace{-0.2mm}
+\begin{columns}[T,totalwidth=140mm]
+\begin{column}{66mm}
+{\centering\fontsize{9}{11}\selectfont (a) 不同任务的权重集中程度\par}
+\vspace{1.2mm}
+{\fontsize{8}{9.6}\selectfont\setlength{\tabcolsep}{0pt}\renewcommand{\arraystretch}{1.01}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+数据集 & 最大权重 & 有效成员数 \\
+\midrule
+ecom-offers & \textbf{\resDEcomMax} & \resDEcomEff \\
+house & \resDHouseMax & \resDHouseEff \\
+sberbank-housing & \resDSberbankMax & \resDSberbankEff \\
+california & \resDCalMax & \resDCalEff \\
+diamond & \textbf{\resDDiamondMax} & \resDDiamondEff \\
+\bottomrule
+\end{tabular*}\par}
+\end{column}
+\begin{column}{70mm}
+{\centering\fontsize{9}{11}\selectfont (b) 子模型按权重从大到小排列\par}
+\vspace{1mm}
+{\centering
+\begin{tikzpicture}[x=1mm,y=.94mm,font=\fontsize{7.7}{9}\selectfont,every node/.style={inner sep=0pt}]
+\foreach \n in {0,10,20,30}{
+  \draw[Dblue!28,densely dashed,line width=.32pt] (0,.75*\n) -- (55,.75*\n);
+  \node[anchor=east] at (-1,.75*\n) {\n};}
+\draw[navy,line width=.55pt] (0,23) -- (0,0) -- (55,0);
+\node[rotate=90] at (-8,11.25) {平均权重 (\%)};
+\foreach \n in {1,8,16,24,32}{
+  \draw ({1+1.7*(\n-1)},0) -- ++(0,-.7);
+  \node at ({1+1.7*(\n-1)},-2.5) {\n};}
+\node at (27.5,-6.4) {权重排名};
+\foreach \v [count=\j from 0] in \resDEcomRank {
+  \fill[Dblue] (1+1.7*\j,.75*\v) circle[radius=.62mm];}
+\foreach \v [count=\j from 0] in \resDDiamondRank {
+  \fill[Rand] ({.47+1.7*\j},{.75*\v-.53}) rectangle ++(1.06,1.06);}
+\foreach \y/\c/\txt in {19/Dblue/ecom-offers,12/Rand/diamond}{
+  \node[anchor=west] at (33,\y) {\txt};}
+\fill[Dblue] (30,19) circle[radius=.78mm];
+\fill[Rand] (29.3,11.3) rectangle ++(1.4,1.4);
+\end{tikzpicture}\par}
+\end{column}
+\end{columns}
+\vspace{0.7mm}
+{\centering\kaishu\fontsize{9.2}{11}\selectfont
+表和图均取 \resDSeeds{} 个种子的均值。有效成员数 $k_{\mathrm{eff}}=1/\sum_j w_j^2$ 越小，权重越集中。\par}

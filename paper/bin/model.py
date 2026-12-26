@@ -282,6 +282,7 @@ class Config(TypedDict):
     bins: NotRequired[KWArgs]
     model: KWArgs
     head_selection: NotRequired[bool]
+    course_d_weighting: NotRequired[bool]
     optimizer: KWArgs
     n_lr_warmup_epochs: NotRequired[int]
     batch_size: int
@@ -374,6 +375,13 @@ def main(
                 [dataset.data['x_cat'][part], x_bin[part].astype(np.int64)]
             )
         del x_bin
+    course_d = config.get('course_d_weighting', False)
+    if course_d:
+        from bin import course_d_weights
+
+        if output.parent.name != '0-evaluation' or config.get('head_selection', True):
+            raise ValueError('D requires 0-evaluation and head_selection=false')
+        report['course_d'] = course_d_weights.split_validation(dataset)
     dataset = dataset.to_torch(device)
     Y_train = dataset.data['y']['train'].to(
         torch.long if dataset.task.is_classification else torch.float
@@ -628,13 +636,16 @@ def main(
         epoch_losses = torch.stack(epoch_losses).tolist()
         mean_loss = statistics.mean(epoch_losses)
         metrics, predictions, _, eval_batch_size = evaluate(
-            ['val', 'test'], eval_batch_size
+            ['val'] if course_d else ['val', 'test'], eval_batch_size
         )
 
         training_log.append(
             {'epoch-losses': epoch_losses, 'metrics': metrics, 'time': timer.elapsed()}
         )
-        lib.print_metrics(mean_loss, metrics)
+        if course_d:
+            logger.info(f"val={metrics['val']['score']:.4f}, loss={mean_loss:.5f}")
+        else:
+            lib.print_metrics(mean_loss, metrics)
         writer.add_scalars('loss', {'train': mean_loss}, step, timer.elapsed())
         for part in metrics:
             writer.add_scalars(
@@ -661,9 +672,14 @@ def main(
     # >>>
     if lib.get_checkpoint_path(output).exists():
         model.load_state_dict(lib.load_checkpoint(output)['model'])
+    if course_d:
+        _, _, cal_heads, _ = evaluate(['cal'], eval_batch_size)
+        weights = course_d_weights.calibrated_weights(dataset.task, cal_heads['cal'])
     report['metrics'], predictions, head_predictions, _ = evaluate(
         ['train', 'val', 'test'], eval_batch_size
     )
+    if course_d:
+        course_d_weights.save_pair(output, report, dataset.task, head_predictions, weights)
     report['chunk_size'] = chunk_size
     report['eval_batch_size'] = eval_batch_size
     lib.dump_predictions(output, predictions)
