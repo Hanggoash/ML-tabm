@@ -91,8 +91,19 @@ def main():
                 finally:
                     value.model['device_type'] = 'cuda'
             module.Config.__post_init__ = check
-    report = module.main(copy.deepcopy(config), output)
-    if report is None or report['config'] != config:
+    training_config = copy.deepcopy(config)
+    xgboost_threads = None
+    worker_id = os.environ.get('TABM_WORKER_ID')
+    if (args.device == 'cpu' and worker_id in ('primary', 'mini111')
+            and row['model'] == 'xgboost' and row['repository'] == 'tabred'):
+        host_config = ROOT / 'paper/local/a-dual-host' / worker_id / 'host.json'
+        xgboost_threads = json.loads(host_config.read_text()).get('xgboost_threads')
+        if xgboost_threads is not None:
+            if type(xgboost_threads) is not int or not 1 <= xgboost_threads <= 4:
+                raise ValueError('Expected one to four XGBoost CPU threads')
+            training_config['model']['n_jobs'] = xgboost_threads
+    report = module.main(copy.deepcopy(training_config), output)
+    if report is None or report['config'] != training_config:
         raise ValueError('Official function changed the executed configuration')
     for part in ('val', 'test'):
         score = report['metrics'][part]['score']
@@ -102,7 +113,7 @@ def main():
         raise ValueError('Official function did not finish all required artifacts')
     report['execution'] = {
         'schema': 'gbdt-devices-v1', 'device': args.device, 'host': socket.gethostname(),
-        'worker_id': os.environ.get('TABM_WORKER_ID'),
+        'worker_id': worker_id,
         'platform': platform.platform(), 'repository': row['repository'],
         'task': args.task, 'base_config_sha256': digest(base),
         'executed_config_sha256': digest(config), 'source_sha256': row['source_sha256'],
@@ -110,6 +121,12 @@ def main():
                      for name in (row['model'], 'numpy', 'scikit-learn', 'scipy', 'pandas')},
         'finished_at': dt.datetime.now().astimezone().isoformat(),
         'note': 'Device-adapted remaining seed; earlier completed CPU results are preserved.'}
+    if xgboost_threads is not None:
+        # The running v1 queue verifies the pinned configuration. Keep it in
+        # report.config and record the applied CPU-only resource override.
+        report['config'] = config
+        report['execution']['xgboost_cpu_threads'] = xgboost_threads
+        report['execution']['effective_config_sha256'] = digest(training_config)
     atomic_json(output/'report.json', report)
     if args.smoke:
         print('SMOKE_COMPLETED '+json.dumps({'task': args.task, 'output': str(output)}), flush=True)

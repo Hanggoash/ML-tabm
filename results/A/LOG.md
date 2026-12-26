@@ -2952,3 +2952,10 @@
 - 核对 43 个数据集、83 个划分、种子 0–14，含 4,980 次深度模型训练、996 组集成和 1,679 次 GBDT 训练。TabM 相对 MLP 提升 +2.18%，作者同范围为 +2.13%。归档内七模型可比交集为 10 个数据集。
 - 公共统计自检通过，验收脚本重复运行的 CSV 一致。命令见报告第 4 节。
 - 本地来源 `33da07737938bd3b9f756bce9ba7423533e60137`，详见[验收清单](milestones/acceptance-20261226.json)。
+
+## GBDT对照完成：xgboost / tabred/maps-routing，15种子
+
+- 本地来源：`cf43d33f094d4c4a5ccfad42368a367b1b736f70`。
+- 训练报告：15；集成报告：0。
+- 可复查证据：`results/A/milestones/declared-gbdt-xgboost-07928ff86363.json`。
+- 本地细粒度历史保留，GitHub以里程碑组织新增提交。
