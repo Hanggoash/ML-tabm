@@ -1,0 +1,74 @@
+{
+    "function": "src.model_train.main",
+    "gpus": [
+        "NVIDIA GeForce RTX 4090"
+    ],
+    "config": {
+        "seed": 12,
+        "batch_size": 256,
+        "patience": 16,
+        "n_epochs": -1,
+        "gradient_clipping_norm": 1.0,
+        "amp": true,
+        "eval_batch_size": 1024,
+        "parameter_statistics": false,
+        "head_selection": false,
+        "data": {
+            "cache": true,
+            "path": "data/sberbank-housing",
+            "num_policy": "noisy-quantile",
+            "cat_policy": "ordinal"
+        },
+        "optimizer": {
+            "type": "AdamW",
+            "lr": 0.003,
+            "weight_decay": 0.0
+        },
+        "model": {
+            "arch_type": "tabm",
+            "k": 2,
+            "share_training_batches": false,
+            "backbone": {
+                "type": "MLP",
+                "n_blocks": 3,
+                "d_block": 256,
+                "dropout": 0.1
+            }
+        }
+    },
+    "n_parameters": 280162,
+    "prediction_type": "labels",
+    "epoch_size": 74,
+    "best_step": 444,
+    "metrics": {
+        "val": {
+            "rmse": 0.2448925949919944,
+            "mae": 0.1351921260356903,
+            "r2": 0.5994077487053671,
+            "score": -0.2448925949919944
+        },
+        "test": {
+            "rmse": 0.24664859439854167,
+            "mae": 0.1529548615217209,
+            "r2": 0.5842838879255905,
+            "score": -0.24664859439854167
+        }
+    },
+    "time": "0:00:46.414238",
+    "chunk_size": null,
+    "eval_batch_size": 1024,
+    "capacity_profile": {
+        "gpu": "GPU-43f9b776-7c71-703c-5dc7-23268b42d952",
+        "gpu_name": "NVIDIA GeForce RTX 4090",
+        "epochs": 22,
+        "steps": 1628,
+        "n_parameters": 280162,
+        "train_loop_wall_seconds": 46.41424322500825,
+        "summed_epoch_train_seconds": 44.20557077974081,
+        "timing_scope": "observed concurrent execution; excludes final export; not standalone speed",
+        "training_peak_allocated_bytes": 82766848,
+        "training_peak_reserved_bytes": 106954752,
+        "validation_peak_allocated_bytes": 82797056,
+        "validation_peak_reserved_bytes": 106954752
+    }
+}

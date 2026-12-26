@@ -1,0 +1,75 @@
+{
+    "function": "src.model_train.main",
+    "gpus": [
+        "NVIDIA GeForce RTX 4090"
+    ],
+    "config": {
+        "seed": 13,
+        "batch_size": 1024,
+        "patience": 16,
+        "n_epochs": -1,
+        "gradient_clipping_norm": 1.0,
+        "amp": true,
+        "eval_batch_size": 1024,
+        "parameter_statistics": false,
+        "head_selection": false,
+        "data": {
+            "cache": true,
+            "path": "data/ecom-offers",
+            "num_policy": "noisy-quantile"
+        },
+        "optimizer": {
+            "type": "AdamW",
+            "lr": 0.0001,
+            "weight_decay": 0.0
+        },
+        "model": {
+            "arch_type": "tabm",
+            "k": 128,
+            "share_training_batches": false,
+            "backbone": {
+                "type": "MLP",
+                "n_blocks": 1,
+                "d_block": 512,
+                "dropout": 0.1
+            }
+        }
+    },
+    "n_parameters": 336640,
+    "prediction_type": "probs",
+    "epoch_size": 107,
+    "best_step": 1391,
+    "metrics": {
+        "val": {
+            "accuracy": 0.6674085981616587,
+            "roc-auc": 0.6310127254124106,
+            "score": 0.6310127254124106
+        },
+        "test": {
+            "accuracy": 0.654016254016254,
+            "roc-auc": 0.5943603079806146,
+            "score": 0.5943603079806146
+        }
+    },
+    "time": "0:07:05.897755",
+    "chunk_size": null,
+    "eval_batch_size": 1024,
+    "capacity_profile": {
+        "gpu": "GPU-4a901371-fbaa-44e2-4a8a-a7d80da7be8d",
+        "gpu_name": "NVIDIA GeForce RTX 4090",
+        "epochs": 29,
+        "steps": 3103,
+        "n_parameters": 336640,
+        "train_loop_wall_seconds": 425.8977644145489,
+        "summed_epoch_train_seconds": 395.1686383038759,
+        "timing_scope": "observed concurrent execution; excludes final export; not standalone speed",
+        "training_peak_allocated_bytes": 1375586816,
+        "training_peak_reserved_bytes": 1761607680,
+        "validation_peak_allocated_bytes": 1372839936,
+        "validation_peak_reserved_bytes": 1761607680
+    },
+    "heads": [
+        19,
+        46
+    ]
+}
