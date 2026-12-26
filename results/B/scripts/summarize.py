@@ -26,6 +26,7 @@ VARIANTS = {
     'greedy': '0-greedy-heads-evaluation',
 }
 DATASETS = ','.join(COMMON_9)
+SEEDS = 15  # 种子 0–14，MLP 对照组相同
 
 
 def k_sweep(args) -> tuple[list[dict], list[dict]]:
@@ -35,7 +36,7 @@ def k_sweep(args) -> tuple[list[dict], list[dict]]:
         for k in KS:
             root = args.exp / f'k-sweep/n={n},d={d}/k={k}'
             specs = [f'mlp={args.mlp}'] + [f'{v}={root}@{f}' for v, f in VARIANTS.items()]
-            _, summary, means = compare(specs, 'mlp', DATASETS, 5)
+            _, summary, means = compare(specs, 'mlp', DATASETS, SEEDS)
             for r in summary:
                 if r['model'] == 'mlp':
                     continue
@@ -53,17 +54,17 @@ def k_sweep(args) -> tuple[list[dict], list[dict]]:
 
 
 def ensembles(args) -> list[dict]:
-    """③ TabM、TabM_packed 各 5 个种子；MLP×k 用 32 个种子的全部不重叠分组。"""
-    todo = [('tabm', 'tabm-official-k', k, 5) for k in (4, 8, 16, 32)]
-    todo += [('tabm-packed', 'tabm-packed-k', k, 5) for k in (4, 8, 16, 32)]
+    """③ TabM、TabM_packed 各 15 个种子；MLP×k 用 32 个种子的全部不重叠分组。"""
+    todo = [('tabm', 'tabm-official-k', k, SEEDS) for k in (4, 8, 16, 32)]
+    todo += [('tabm-packed', 'tabm-packed-k', k, SEEDS) for k in (4, 8, 16, 32)]
     todo += [('mlp-ensemble', 'mlp-ensemble', k, 32 // k) for k in (1, 2, 4, 8, 16, 32)]
-    base = load_model(f'mlp={args.mlp}', 5)[1]
+    base = load_model(f'mlp={args.mlp}', SEEDS)[1]
     rows = []
     for model, folder, k, count in todo:
         _, runs, _ = load_model(f'{model}={args.exp / folder / f"k={k}"}', count)
         for ds in COMMON_9:
             a, b = runs[ds], base[ds]
-            assert len(a) == count and len(b) == 5
+            assert len(a) == count and len(b) == SEEDS
             mean, std = mean_std([r.test for r in a])
             rows.append({
                 'model': model, 'k': k, 'dataset': ds, 'metric': a[0].metric, 'n_runs': count,
@@ -109,7 +110,7 @@ def main() -> None:
     args = parser.parse_args()
     rows, overall = k_sweep(args)
     third = ensembles(args)
-    base = load_model(f'mlp={args.mlp}', 5)[1]
+    base = load_model(f'mlp={args.mlp}', SEEDS)[1]
     mlp = [
         {'dataset': ds, 'metric': base[ds][0].metric,
          **dict(zip(('test_mean', 'test_std'), mean_std([r.test for r in base[ds]])))}
