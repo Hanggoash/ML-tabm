@@ -66,6 +66,7 @@ MORE = (
 SEEDS = range(5, 10)  # 种子 0-4 用在试点里，正式实验换新的划分
 N_START, N_VAL = 1000, 500
 CURVE = (2000, 3000, 4000, 6000, 8000)
+MORE_CURVE = (2000, 3000, 4000)  # MORE 里的数据集只做到 4000 条
 # 随机组在 8000 条以后再加几个点，用来估计随机标要多少条才能追上
 RANDOM_ONLY = {
     'california': (10000,),
@@ -99,11 +100,11 @@ def make_runs() -> list[Run]:
             args = (dataset, seed)
             start = Run('start', *args, N_START)
             if dataset in MORE:
-                more += [
-                    start,
-                    Run('d-2000', *args, 2000, 'd', start),
-                    Run('random-2000', *args, 2000),
-                ]
+                more.append(start)
+                source = start
+                for n in MORE_CURVE:
+                    source = Run(f'd-{n}', *args, n, 'd', source)
+                    more += [source, Run(f'random-{n}', *args, n)]
                 continue
             curve.append(start)
             source = start

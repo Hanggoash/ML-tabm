@@ -1,16 +1,13 @@
-"""画“用 D 挑选要标注的样本”的图。数据来自 analyze_label.py 的输出。
+"""画按 D 筛选样本的辅助图，数据来自 analyze_label.py 的输出。汇报用的图见 plot_report.py。
 
 python results/E/scripts/plot_label.py --data results/E/label --out results/E/figures
 
 label_map.png      加州数据集：D（不用标签）与真实误差（要用标签）的地理分布
 label_curve.png    标注量曲线，4 个数据集平均，相对使用全部标签的 TabM
 label_curves.png   同上，每个数据集一张小图
-label_saving.png   达到按 D 选 4000 条时的误差，随机选需要多少条
 label_decile.png   随机多加 1000 条标签，误差的下降来自 D 大的样本还是 D 小的样本
 label_where.png    20 个数据集：没标签与有标签样本的 D 之比，与多加标签、按 D 选的效果
 label_picks.png    几种选法加到 2000 条标签时，相对随机选的变化
-label_unlabeled.png  不加标签只减小 D，与随机加标签相比，D 和误差各下降多少
-label_why.png      训练时有没有 D，对“按 D 选”的影响
 """
 
 import argparse
@@ -73,12 +70,6 @@ MAIN = {
     'house': 'house',
     'diamond': 'diamond',
     'regression-num-medium-0-superconduct': 'superconduct',
-}
-CHINESE = {
-    'california': '加州房价',
-    'house': '美国房价',
-    'diamond': '钻石价格',
-    'superconduct': '超导温度',
 }
 SEEDS = range(5, 10)
 
@@ -175,37 +166,6 @@ def plot_curves(runs: dict, out: Path) -> None:
     fig.suptitle('测试误差（RMSE）比使用全部标签时高多少', x=0.004, ha='left', fontsize=16)
     fig.supxlabel('有标签的训练样本数', fontsize=13, color=MUTED)
     save(fig, out / 'label_curves.png')
-    plt.close(fig)
-
-
-def plot_saving(path: Path, out: Path, n: int = 4000) -> None:
-    with path.open(encoding='utf-8') as f:
-        need = {
-            MAIN[r['dataset']]: float(r['random_needs'])
-            for r in csv.DictReader(f)
-            if int(r['n_labels']) == n
-        }
-    need = dict(sorted(need.items(), key=lambda x: -x[1]))
-    fig, ax = plt.subplots(figsize=(9.6, 5.2), constrained_layout=True)
-    y = np.arange(len(need))
-    for shift, color, name, counts in (
-        (-0.2, ORANGE, '随机选', list(need.values())),
-        (0.2, BLUE, '按 $D$ 选', [n] * len(need)),
-    ):
-        ax.barh(y + shift, counts, height=0.37, color=color, label=name)
-        for i, v in enumerate(counts):
-            note(ax, v, i + shift, f'{round(v, -2):.0f} 条', (7, 0), va='center',
-                 fontsize=13.5)  # fmt: skip
-    ax.set_yticks(y, [f'{CHINESE[d]}\n{d}' for d in need], fontsize=14, color=TEXT)
-    ax.invert_yaxis()
-    ax.set_xticks([])
-    ax.set_xlim(0, max(need.values()) * 1.13)
-    ax.legend(frameon=False, fontsize=14, loc='lower right')
-    ax.set_title('达到同样的误差，需要多少条标签', fontsize=17, loc='left', pad=14)
-    ax.set_xlabel('随机选需要的条数由误差曲线插值得到', loc='left', fontsize=12)
-    ax.spines[['top', 'right', 'bottom']].set_visible(False)
-    ax.tick_params(length=0)
-    save(fig, out / 'label_saving.png')
     plt.close(fig)
 
 
@@ -357,89 +317,6 @@ def plot_map(data: dict[str, np.ndarray], out: Path) -> None:
     plt.close(fig)
 
 
-def plot_pair(panels: tuple, title: str, foot: str, path: Path) -> None:
-    """左右两幅柱状图。柱子是 4 个数据集的平均，旁边的圆点是各个数据集。"""
-    fig, axes = plt.subplots(1, 2, figsize=(9.6, 5.2), constrained_layout=True)
-    fig.get_layout_engine().set(h_pad=0.09)
-    for ax, (subtitle, bars, form) in zip(axes, panels):
-        low = min(min(x[2]) for x in bars)
-        high = max(max(x[2]) for x in bars)
-        for i, (_, color, points) in enumerate(bars):
-            mean = np.mean(points)
-            ax.bar(i - 0.1, mean, width=0.42, color=color)
-            note(ax, i - 0.1, mean, form.format(mean), (0, 6), ha='center', fontsize=19)
-            ax.scatter([i + 0.2] * len(points), points, s=42, zorder=3, color='white',
-                       edgecolor=MUTED, linewidth=1.4)  # fmt: skip
-        ax.set_ylim(low - 0.06 * high if low < 0 else 0, 1.12 * high)
-        ax.axhline(0, color=MUTED, linewidth=1.2)
-        ax.set_xlim(-0.45, 1.45)
-        ax.set_xticks(range(2), [x[0] for x in bars], fontsize=14, color=TEXT)
-        ax.set_yticks([])
-        ax.set_title(subtitle, fontsize=15, loc='left', color=TEXT)
-        ax.spines[['top', 'right', 'left', 'bottom']].set_visible(False)
-        ax.tick_params(length=0)
-    fig.suptitle(title, x=0.004, ha='left', fontsize=17)
-    fig.supxlabel(foot, x=0.004, ha='left', fontsize=12, color=MUTED)
-    save(fig, path)
-    plt.close(fig)
-
-
-def plot_unlabeled(path: Path, out: Path) -> None:
-    drop = {}
-    with path.open(encoding='utf-8') as f:
-        for r in csv.DictReader(f):
-            for key in ('d_test', 'test_rmse'):
-                change = 100 * (1 - float(r[key]) / float(r['base_' + key]))
-                drop.setdefault((r['method'], key, r['dataset']), []).append(change)
-    bars = {
-        key: [
-            (label, color, [np.mean(drop[method, key, d]) for d in MAIN.values()])
-            for method, label, color in (
-                ('joint-4', '不加标签，减小\n没标签样本的 $D$', '#b9c0c8'),
-                # 与 joint-4 同为种子 0 到 4
-                ('pilot-random-2000', '随机选 1000 条\n加标签', ORANGE),
-            )
-        ]
-        for key in ('d_test', 'test_rmse')
-    }
-    plot_pair(
-        (
-            ('$D$ 下降了多少', bars['d_test'], '{:.0f}%'),
-            ('测试误差下降了多少', bars['test_rmse'], '{:.1f}%'),
-        ),
-        '从 1000 条标签出发，$D$ 和测试误差各下降多少',
-        '柱子是 4 个数据集的平均，圆点是各个数据集',
-        out / 'label_unlabeled.png',
-    )
-
-
-def plot_why(runs: dict, out: Path) -> None:
-    ratio, better = [], []
-    for start, pick, label, color in (
-        ('start', 'd-2000', '官方训练', BLUE),
-        ('start-no-d', 'no-d-2000', '训练时去掉 $D$', '#b9c0c8'),
-    ):
-        ratio.append((label, color, [
-            (values(runs, start, d, 'd_pool') / values(runs, start, d, 'd_train')).mean()
-            for d in MAIN
-        ]))  # fmt: skip
-        better.append((label, color, [
-            100 * (1 - values(runs, pick, d) / values(runs, 'random-2000', d)).mean()
-            for d in MAIN
-        ]))  # fmt: skip
-    print('没标签样本的 D ÷ 有标签样本的 D：', [np.round(x[2], 2).tolist() for x in ratio])
-    print('按 D 选比随机选低 %：', [np.round(x[2], 2).tolist() for x in better])
-    plot_pair(
-        (
-            ('没标签样本的 $D$ 是有标签样本的几倍', ratio, '{:.2f} 倍'),
-            ('按 $D$ 选，误差比随机选低多少', better, '{:.1f}%'),
-        ),
-        '训练时有没有 $D$，对“按 $D$ 选样本”的影响',
-        '柱子是 4 个数据集的平均，圆点是各个数据集；右图零线以下表示比随机选差',
-        out / 'label_why.png',
-    )
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--data', type=Path, required=True)
@@ -450,12 +327,9 @@ def main() -> None:
     runs = load_runs(args.data / 'runs.csv')
     plot_curve(runs, args.out)
     plot_curves(runs, args.out)
-    plot_saving(args.data / 'saving.csv', args.out)
     plot_decile(args.data / 'deciles.csv', args.out)
     plot_where(runs, args.out)
     plot_picks(runs, args.out)
-    plot_unlabeled(args.data / 'unlabeled.csv', args.out)
-    plot_why(runs, args.out)
 
 
 if __name__ == '__main__':
