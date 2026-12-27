@@ -4,6 +4,8 @@
 
 [完整结果表](common9_15seeds/README.md) · [逐种子差值](common9_15seeds/pairs.csv) · [全部权重](common9_15seeds/weights.csv) · [四模型总体表](common9_15seeds/overall.csv) · [报告用 PDF](figures/common9_15seeds.pdf) · [实验日志](LOG.md)
 
+**[补充实验 · 正则化系数与校准集规模](sensitivity/README.md)**　在同样的 9 个任务、各 15 个种子上，λ 从 0.05 调到 0.5 后，平均加权收益多了 0.024 个百分点。去掉 house 后差异反向。固定 λ = 0.05，预留 25%、50%、75% 校准时，整套流程的平均表现都低于全量早停等权基线。[总体图](figures/D-sensitivity.pdf) · [分任务图](figures/D-sensitivity-tasks.pdf) · [逐种子结果](sensitivity/runs.csv)
+
 ![9 个任务每个 15 个种子的配对差值](figures/common9_15seeds.png)
 
 每个点表示一个种子，菱形表示均值。零点右侧表示加权后改善。各行刻度不同，准确率差用百分点，RMSE 降幅和 ROC-AUC 差使用各自的原单位。
