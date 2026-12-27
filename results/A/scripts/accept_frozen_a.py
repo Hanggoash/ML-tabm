@@ -1,4 +1,4 @@
-"""Rebuild the 2026-12-24 acceptance tables from the read-only final A export."""
+"""Rebuild the A baseline audit using the freeze and two pinned Git snapshots."""
 
 import argparse
 import csv
@@ -16,7 +16,7 @@ from collections import Counter, defaultdict
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from gbdt_execution_a import report_matches
+from gbdt_execution_a import digest, report_matches
 from gbdt_worker_a import decode_nulls
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -94,19 +94,222 @@ def unpack(archive, tmp):
                 tar.extract(item, tmp, filter="data")
 
 
-def audit(tmp):
-    rows = []
-    for name in ["experiment_manifest.csv", "gbdt_manifest.csv"]:
-        current = read(A / name)
-        require(current == read(tmp / "results/A" / name), name)
-        rows.extend(current)
-    missing = {
-        (r["model"], r["dataset_split"]): set(map(int, r["unfinished_seeds"].split(",")))
-        for r in read(tmp / "results/A/gbdt_unfinished_at_gpu_cutoff.csv")
+# Pin the evidence, not the moving branch heads or working directories.
+GITHUB_REV = "712f587256d4ca0d707c11fe33e3d8ba076edd42"
+CPU_REV = "e908a470989e62f29d49bbc24d200476244803bd"
+RAW = Path("paper/exp/course/A")
+STAGED = Path("results/A/stages/runs")
+
+
+def snapshot(repository, rev, target, cpu=False):
+    paths = ["results/A/gbdt_manifest.csv"] + [
+        str(prefix / m) for m in TREES for prefix in (RAW, STAGED)
+    ]
+    if cpu:
+        paths.append("results/A/auto_progress_results.csv")
+    command = ["git", "-C", str(repository), "archive", rev, *paths]
+    with tempfile.TemporaryFile() as stream:
+        subprocess.run(command, stdout=stream, check=True)
+        stream.seek(0)
+        with tarfile.open(fileobj=stream) as archive:
+            for item in archive:
+                if item.isfile():
+                    archive.extract(item, target, filter="data")
+    require(read(target / "results/A/gbdt_manifest.csv") == read(A / "records/gbdt_manifest.csv"), rev)
+
+
+def check_stage(root, report_path, row, seed, report):
+    m, split = row["model"], row["dataset_split"]
+    file = root / STAGED / m / split / STAGES[0] / f"{seed}.csv"
+    (record,) = read(file)
+    require(
+        (record["model"], record["dataset_split"], record["stage"], record["run"], record["source"])
+        == (m, split, STAGES[0], str(seed), str(report_path)),
+        file,
+    )
+    val, test = [report["metrics"][p] for p in ("val", "test")]
+    expected = {
+        "validation_score": val["score"],
+        "test_score": test["score"],
+        "test_rmse": test.get("rmse"),
+        "test_accuracy": test.get("accuracy"),
+        "test_roc_auc": test.get("roc-auc"),
+    }
+    for k, v in expected.items():
+        require(record[k] == "" if v is None else float(record[k]) == v, (file, k))
+
+
+def check_execution(report, row, seed):
+    meta = report.get("execution", {})
+    if not meta:
+        return
+    task = f'{row["model"]}/{row["dataset_split"]}/{seed}'
+    require(
+        meta["task"] == task
+        and meta["repository"] == row["repository"]
+        and meta["source_sha256"] == row["source_sha256"],
+        task,
+    )
+    # The CPU continuation can override n_jobs at run time.
+    if "effective_config_sha256" in meta or "xgboost_cpu_threads" in meta:
+        threads = meta["xgboost_cpu_threads"]
+        require(
+            row["model"] == "xgboost"
+            and meta["repository"] == "tabred"
+            and meta["device"] == "cpu"
+            and meta["worker_id"] in ("primary", "mini111")
+            and type(threads) is int
+            and 1 <= threads <= 4,
+            task,
+        )
+        cfg = report["config"]
+        effective = dict(cfg, model=dict(cfg["model"], n_jobs=threads))
+        require(digest(effective) == meta["effective_config_sha256"], task)
+
+
+def merge_trees(tmp, github, cpu, out):
+    """Merge into the disposable extraction. Verify all duplicates before counting a seed."""
+    sources = {"freeze": tmp, "github": tmp / "github", "dual": tmp / "dual"}
+    snapshot(github, GITHUB_REV, sources["github"])
+    snapshot(cpu, CPU_REV, sources["dual"], cpu=True)
+    metadata = tmp / "results/A"
+    previous = {
+        (r["model"], r["dataset_split"]): r for r in read(metadata / "progress_results.csv")
     }
     progress = {
-        (r["model"], r["dataset_split"]): r for r in read(tmp / "results/A/progress_results.csv")
+        (r["model"], r["dataset_split"]): r
+        for r in read(sources["dual"] / "results/A/auto_progress_results.csv")
     }
+    require(previous.keys() == progress.keys(), "progress key mismatch")
+    cutoff = {
+        (r["model"], r["dataset_split"]): set(map(int, r["unfinished_seeds"].split(",")))
+        for r in read(metadata / "gbdt_unfinished_at_gpu_cutoff.csv")
+    }
+    universe = set(range(15))
+    ledger, unresolved, missing = [], [], {}
+    for row in read(metadata / "gbdt_manifest.csv"):
+        m, split = row["model"], row["dataset_split"]
+        key = m, split
+        folder = Path(row["config"]).parent
+        data = {}
+        for name, root in sources.items():
+            base = root / folder
+            if not base.exists():
+                require(name == "github", base)
+                continue
+            require((base / "0.toml").read_bytes() == (tmp / row["config"]).read_bytes(), base)
+            ids = {int(p.parent.name) for p in base.glob("*/report.json")}
+            require(
+                ids == {int(p.parent.name) for p in base.glob("*/DONE")} and ids <= universe, base
+            )
+            if name == "freeze":
+                require(ids == universe - cutoff.pop(key, set()), base)
+            if name == "github":
+                require(ids == universe, base)
+            scores = []
+            for seed in sorted(ids):
+                rel = folder / str(seed) / "report.json"
+                blob = (root / rel).read_bytes()
+                report = json.loads(blob)
+                if name != "freeze":
+                    check_stage(root, rel, row, seed, report)
+                check_execution(report, row, seed)
+                scores.append([report["metrics"][part]["score"] for part in ("val", "test")])
+                if seed not in data:
+                    if name != "freeze":
+                        (tmp / rel.parent).symlink_to(root / rel.parent, target_is_directory=True)
+                    val, test = (report["metrics"][part] for part in ("val", "test"))
+                    metric = (
+                        "rmse"
+                        if "rmse" in test
+                        else ("roc-auc" if split.startswith("tabred/") else "accuracy")
+                    )
+                    data[seed] = dict(
+                        model=m,
+                        split=split,
+                        seed=seed,
+                        freeze=0,
+                        github=0,
+                        dual=0,
+                        sha256=hashlib.sha256(blob).hexdigest(),
+                        device=report.get("execution", {}).get("device", "cpu"),
+                        recovered=bool(report.get("execution", {}).get("recovery")),
+                        metric=metric,
+                        val=val[metric],
+                        test=test[metric],
+                        test_r2=test.get("r2"),
+                        test_roc_auc=test.get("roc-auc"),
+                        val_score=scores[-1][0],
+                        test_score=scores[-1][1],
+                    )
+                else:
+                    require((tmp / rel).read_bytes() == blob, ("conflicting reports", rel, name))
+                data[seed][name] = 1
+            if name != "github":
+                summary = (previous if name == "freeze" else progress)[key]
+                require(len(ids) == int(summary["n_seeds_completed"]), key)
+                for k, values in zip(
+                    ("mean_validation_score", "mean_test_score"), zip(*scores), strict=True
+                ):
+                    require(
+                        math.isclose(statistics.mean(values), float(summary[k]), abs_tol=1e-12),
+                        (key, k),
+                    )
+        require(all(r["dual"] for r in data.values()), ("incomplete dual snapshot", key))
+        ledger.extend(data[i] for i in sorted(data))
+        todo = universe - data.keys()
+        if todo:
+            missing[key] = todo
+            unresolved.append(
+                dict(
+                    model=m,
+                    split=split,
+                    status="incomplete",
+                    n_done=len(data),
+                    n_missing=len(todo),
+                    missing_seeds=" ".join(map(str, sorted(todo))),
+                    config=row["config"],
+                )
+            )
+    require(not cutoff, "unused freeze rows")
+    for blocked in json.loads((A / "records/gbdt_reference_audit.json").read_text())[
+        "blocked_configs"
+    ]:
+        unresolved.append(
+            dict(
+                model=blocked["model"],
+                split=blocked["dataset_split"],
+                status="source_blocked",
+                n_done=0,
+                n_missing=15,
+                missing_seeds=" ".join(map(str, range(15))),
+                config="",
+            )
+        )
+    for name, root in sources.items():
+        if name != "freeze":
+            actual = {
+                str(p.relative_to(root / RAW))
+                for m in TREES
+                for p in (root / RAW / m).glob("**/0-evaluation/*/report.json")
+            }
+            expected = {
+                f'{r["model"]}/{r["split"]}/0-evaluation/{r["seed"]}/report.json'
+                for r in ledger
+                if r[name]
+            }
+            require(actual == expected, ("unexpected reports", name, actual ^ expected))
+    cm.write_csv(out / "gbdt_runs.csv", ledger)
+    cm.write_csv(out / "gbdt_unfinished.csv", unresolved)
+    return missing, progress
+
+
+def audit(tmp, missing, progress):
+    rows = []
+    for name in ["experiment_manifest.csv", "gbdt_manifest.csv"]:
+        current = read(A / "records" / name)
+        require(current == read(tmp / "results/A" / name), name)
+        rows.extend(current)
     coverage, splits, completed = [], defaultdict(set), defaultdict(lambda: defaultdict(set))
     tree_results = []
     for row in rows:
@@ -164,6 +367,16 @@ def audit(tmp):
                             math.isfinite(values[k])
                             for k in ("score", run.metric, "r2", "roc-auc")
                             if k in values
+                        ),
+                        p,
+                    )
+                if m in TREES:
+                    require(
+                        all(
+                            report["metrics"][part]["score"]
+                            == report["metrics"][part][run.metric]
+                            * (-1 if run.metric == "rmse" else 1)
+                            for part in ("val", "test")
                         ),
                         p,
                     )
@@ -293,16 +506,19 @@ def supplement(singles, out):
     cm.write_csv(out / "parameters.csv", parameters)
 
 
-def evaluate(tmp, tables, out):
-    coverage, trees, complete = audit(tmp)
+def evaluate(tmp, tables, out, github, cpu):
+    coverage, trees, complete = audit(tmp, *merge_trees(tmp, github, cpu, out))
     common = set.intersection(*complete.values())
     print("Complete datasets", {m: len(s) for m, s in complete.items()}, sorted(common))
     require(set(cm.COMMON_9) <= common, common)
+    six = complete["xgboost"] & complete["lightgbm"]
+    require(len(common) == 10 and len(six) == 39, "review the scope labels")
     scopes = [
         ("main43", DL, "main43", 0),
         ("main43-ensemble5", DL, "main43", 1),
         ("common9", DL + TREES, "common9", 0),
         ("shared10", DL + TREES, ",".join(sorted(common)), 0),
+        ("six39", DL + TREES[:2], ",".join(sorted(six)), 0),
     ]
     scopes += [(m, ["mlp", "tabm", m], ",".join(sorted(s)), 0) for m, s in complete.items()]
     detail, overall, params, gains = [], [], [], []
@@ -316,14 +532,14 @@ def evaluate(tmp, tables, out):
             == [(r.model, r.split, r.seed, r.metric) for r in raw],
             scope,
         )
-        if scope == "shared10" or scope in TREES:
+        if scope in ("shared10", "six39") or scope in TREES:
             for side, group in [("ours", runs), ("official", raw)]:
                 by_dataset = defaultdict(list)
                 for r in group:
                     by_dataset[r.model, r.dataset].append(r)
                 for d in sorted({r.dataset for r in group}):
-                    for tree in TREES if scope == "shared10" else [scope]:
-                        for m in ("tabm", DL[3]) if scope == "shared10" else ("tabm",):
+                    for tree in (m for m in models if m in TREES):
+                        for m in ("tabm", DL[3]) if scope in ("shared10", "six39") else ("tabm",):
                             left, right = by_dataset[m, d], by_dataset[tree, d]
                             require(len(left) == len(right) > 0, (d, tree))
                             pairs.append(
@@ -446,6 +662,7 @@ def evaluate(tmp, tables, out):
                     official_losses=b["strict_losses"],
                 )
             )
+    require(all(row["table_matches_official"] for row in detail), "paper/reference mismatch")
     supplement(singles, out)
     cm.write_csv(out / "pairwise.csv", pairs)
     outliers = [
@@ -469,10 +686,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("archive", type=Path)
     parser.add_argument("pdf", type=Path)
-    parser.add_argument("--out", type=Path, default=A / "acceptance_20261226")
+    parser.add_argument("--out", type=Path, default=A / "records/acceptance")
+    parser.add_argument(
+        "--github", type=Path, default=ROOT / "paper/local/a-stage-publisher/repository.git"
+    )
+    parser.add_argument("--cpu", type=Path, required=True)
     args = parser.parse_args()
     tables = paper_tables(args.pdf)
     with tempfile.TemporaryDirectory() as folder:
         tmp = Path(folder)
         unpack(args.archive, tmp)
-        evaluate(tmp, tables, args.out)
+        evaluate(tmp, tables, args.out, args.github, args.cpu)

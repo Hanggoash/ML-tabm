@@ -47,17 +47,7 @@ def report_matches(report, baseline, model):
     if model == 'catboost' and device == 'gpu' and 'gpu_ram_part' not in report['config']['model']:
         # Preserve the first running GPU seeds started before the allocation cap.
         expected['model'].pop('gpu_ram_part')
-    if report['config'] != expected or provenance.get('executed_config_sha256') != digest(expected):
-        return False
-    if 'xgboost_cpu_threads' in provenance or 'effective_config_sha256' in provenance:
-        threads = provenance.get('xgboost_cpu_threads')
-        if (model != 'xgboost' or repository != 'tabred' or device != 'cpu'
-                or provenance.get('worker_id') not in ('primary', 'mini111')
-                or type(threads) is not int or not 1 <= threads <= 4):
-            return False
-        expected['model']['n_jobs'] = threads
-        return provenance.get('effective_config_sha256') == digest(expected)
-    return True
+    return report['config'] == expected and provenance.get('executed_config_sha256') == digest(expected)
 
 
 def task_id(row, seed):
