@@ -176,3 +176,10 @@ python tools/course_metrics.py compare --datasets common9 --seeds "$n" --baselin
 - 在 `paper/` 下运行 `python ../results/D/scripts/test_posthoc.py` 和 `python ../results/D/scripts/test_sensitivity.py`，本地 CPU 上 6 项测试通过，覆盖划分、指标、权重、独立早停和验证与测试的执行顺序。churn 种子 0 的两轮试运行只做流程检查，不计入实验。
 - 初次在 xk 启动时误用了空目录，默认环境没有 PyTorch，训练未启动。切回原 D 实验环境，沿用其 CUDA 动态库设置，运行 `python ../results/D/scripts/check_inputs.py`。九个数据集的数组和 50% 划分指纹均与 [原记录](common9_inputs.csv) 一致。
 - 正式配置在 [sensitivity](../../paper/exp/course/D/sensitivity/)。在 xk 的两张 RTX 4090 上，从 `paper/` 分别运行 `CUDA_VISIBLE_DEVICES=0 python bin/course_d_run_sensitivity.py --group 0` 和 `CUDA_VISIBLE_DEVICES=1 python bin/course_d_run_sensitivity.py --group 1`，设置 `PYTHONPATH=.`、OMP、MKL 和 OpenBLAS 单线程。Python 3.11.14、PyTorch 2.5.1+cu124、scikit-learn 1.3.1、SciPy 1.11.3。北京时间 09:58 开始，目标为 common9 各 15 个种子。此时尚未全部完成，耗时和结果另记。
+
+## 2026-12-27 敏感性实验的前 5 个种子
+
+- 徐文熙（D）按 `d2986ac8` 中的命令与配置，在 xk 的 2 张 RTX 4090 上完成 common9 全部 9 个任务的种子 0–4。两队列首批从北京时间 09:58:16 到 10:19:37，经过 21 分 21 秒。45 条轨迹记录的训练时间合计 2290.1 秒，拟合与评估合计 54.7 秒。属于运行记录，不用于模型测速，不计作个人工时。
+- 运行 `python ../results/D/scripts/analyze_sensitivity.py --seeds 5`。检查 45 份报告、180 次独立早停、315 组权重和 495 条评估。相对提升使用 [D 原汇总中保存的 A 基线](common9_15seeds/runs.csv) 的同种子记录，来源为 A 的 `2631e607`。每个任务先取种子均值，再以 A 的 MLP 为分母，回归用 R²。比较两个相对提升时使用百分点。原 50% 划分下 45 个最佳轮次和等权主指标全部复现，加权主指标 35 个完全相同，其余差值绝对值小于 0.000001，保留重跑的原始值。
+- [正则化与划分的阶段汇总](sensitivity_5seeds/overall.csv)中，固定 50% 校准时，λ 依次为 0、0.005、0.05、0.5、5，相对匹配等权的提升分别为 +0.093、+0.110、+0.173、+0.117、+0.019 个百分点。λ = 0.05 时，同检查点改善 33/45 组，与全量早停等权相比改善 21/45 组。
+- [分任务结果](sensitivity_5seeds/by_dataset.csv)中，预留 25%、50%、75% 时，与本次全量早停等权相比，净变化依次为 +0.003、+0.009、+0.059 个百分点。75% 的正均值受 sberbank-housing 影响较大，只有 17/45 组改善，1 组持平，27 组下降。种子 0–4 是完整实验的子集，仍按既定的 15 个种子运行，不据此调整参数。
