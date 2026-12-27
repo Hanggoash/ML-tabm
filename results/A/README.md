@@ -15,4 +15,4 @@
 
 从仓库根目录执行 `python3 -B results/A/scripts/verify_delivery_a.py`，可以核对 578 份正式配置及 8,725 份原始报告、完成标记和记录指标。每份原始文件的路径相对仓库根目录。例：[TabM 在 California 的种子 0](../../paper/exp/course/A/tabm/california/0-evaluation/0/report.json)和[第一组五模型集成](../../paper/exp/course/A/tabm/california/0-ensemble-5/0/report.json)。
 
-结果比较使用 [新版验收](records/acceptance/README.md)。汇报和正文里的排名需标明参评模型、数据集数和种子范围。本分支的 A 材料供组长纳入全组作业。
+结果比较使用 [新版验收](records/acceptance/README.md)。汇报和正文里的排名需标明参评模型、数据集数和种子范围。
