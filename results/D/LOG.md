@@ -167,3 +167,12 @@ python tools/course_metrics.py compare --datasets common9 --seeds "$n" --baselin
 - 个人贡献包括按名次统计子模型权重、绘制隔离早停与校准的配对流程、将全部 135 组结果与分段 RMSE 放在同一页。ecom-offers 的平均最大权重为 27.14%，diamond 为 3.83%。两者分别有 13 和 14 次改善，权重集中本身不能保证更高的改善频率。
 - 135 组中 89 组改善、43 组下降、3 组持平。sberbank-housing 上前 5 个种子的平均 RMSE 降幅为 0.0022，后 10 个为 −0.0007，合计仅 0.0003。按论文附录 D.3，9 个任务均无明显差异。沿用成员 E 的版式和组内统计口径，原始 TabM 及 MLP 基线来自成员 A。
 - 独立预览稿首次编译时本机缺少 TeX Gyre Termes，改为优先使用 Times New Roman，缺少该字体时回退到默认衬线字体。单独三页与小组版均已编译核对。
+
+## 2026-12-27 两项敏感性实验的设计、实现和预检
+
+- 徐文熙（D）在分支 D 的 `837d1078` 上为官方训练入口添加默认关闭的 `course_d_sensitivity` 开关。原有加权接口的默认值仍为 0.05。沿用 [posthoc](../../paper/exp/course/D/posthoc/) 的官方 TabM 配置，模型、优化器、训练批次、耐心值 16 和数据预处理保持不变。代码及配置见本条记录所在提交。
+- 实验一固定 50% 校准划分、检查点和 32 个子模型的预测，对比等权与 λ ∈ {0, 0.005, 0.05, 0.5, 5}。λ 为零时仍拟合非负、和为一的权重。实验二固定 λ = 0.05，校准集占验证集约 25%、50%、75%，每档都另算相同检查点下的等权结果。0% 用完整验证集早停，仅做等权。两项实验共用 50% 下的两项对照，每次训练产生 11 种结果。所有条件提前固定，不按测试分数选参数。
+- 用种子 2025 复用原来的对半划分，再用 2026 将两半分别二分，构成嵌套的校准集。分类按标签分层。训练批次和学习率不依赖验证分数，因此共享训练轨迹。四套早停各自只看其早停子集，触发后冻结。先拟合全部七组权重，再统一评估测试集。
+- 在 `paper/` 下运行 `python ../results/D/scripts/test_posthoc.py` 和 `python ../results/D/scripts/test_sensitivity.py`，本地 CPU 上 6 项测试通过，覆盖划分、指标、权重、独立早停和验证与测试的执行顺序。churn 种子 0 的两轮试运行只做流程检查，不计入实验。
+- 初次在 xk 启动时误用了空目录，默认环境没有 PyTorch，训练未启动。切回原 D 实验环境，沿用其 CUDA 动态库设置，运行 `python ../results/D/scripts/check_inputs.py`。九个数据集的数组和 50% 划分指纹均与 [原记录](common9_inputs.csv) 一致。
+- 正式配置在 [sensitivity](../../paper/exp/course/D/sensitivity/)。在 xk 的两张 RTX 4090 上，从 `paper/` 分别运行 `CUDA_VISIBLE_DEVICES=0 python bin/course_d_run_sensitivity.py --group 0` 和 `CUDA_VISIBLE_DEVICES=1 python bin/course_d_run_sensitivity.py --group 1`，设置 `PYTHONPATH=.`、OMP、MKL 和 OpenBLAS 单线程。Python 3.11.14、PyTorch 2.5.1+cu124、scikit-learn 1.3.1、SciPy 1.11.3。北京时间 09:58 开始，目标为 common9 各 15 个种子。此时尚未全部完成，耗时和结果另记。

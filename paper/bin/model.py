@@ -283,6 +283,7 @@ class Config(TypedDict):
     model: KWArgs
     head_selection: NotRequired[bool]
     course_d_weighting: NotRequired[bool]
+    course_d_sensitivity: NotRequired[bool]
     optimizer: KWArgs
     n_lr_warmup_epochs: NotRequired[int]
     batch_size: int
@@ -376,6 +377,13 @@ def main(
             )
         del x_bin
     course_d = config.get('course_d_weighting', False)
+    sweep = None
+    if config.get('course_d_sensitivity', False):
+        from bin.course_d_sensitivity import Sensitivity
+
+        if course_d or config.get('head_selection', True):
+            raise ValueError('D sensitivity requires a separate run and head_selection=false')
+        sweep = Sensitivity(dataset.task, config['patience'])
     if course_d:
         from bin import course_d_weights
 
@@ -636,8 +644,13 @@ def main(
         epoch_losses = torch.stack(epoch_losses).tolist()
         mean_loss = statistics.mean(epoch_losses)
         metrics, predictions, _, eval_batch_size = evaluate(
-            ['val'] if course_d else ['val', 'test'], eval_batch_size
+            ['val'] if course_d or sweep is not None else ['val', 'test'], eval_batch_size
         )
+
+        if sweep is not None:
+            if sweep.observe(model, step, predictions['val']):
+                break
+            continue
 
         training_log.append(
             {'epoch-losses': epoch_losses, 'metrics': metrics, 'time': timer.elapsed()}
@@ -670,6 +683,10 @@ def main(
     report['time'] = str(timer)
 
     # >>>
+    if sweep is not None:
+        writer.close()
+        return sweep.finish(model, evaluate, eval_batch_size, report, output)
+
     if lib.get_checkpoint_path(output).exists():
         model.load_state_dict(lib.load_checkpoint(output)['model'])
     if course_d:

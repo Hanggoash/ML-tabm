@@ -4,12 +4,14 @@ import numpy as np
 from scipy.optimize import minimize
 
 
-def fit_weights(predictions, y, classification, center, scale):
+def fit_weights(predictions, y, classification, center, scale, penalty=0.05):
     """Use calibration rows only, with predictions shaped (rows, members, outputs).
 
     Supply probabilities and integer labels for classification. For regression,
     predictions are standardized, labels are raw, and center/scale come from training.
     """
+    if not np.isfinite(penalty) or penalty < 0:
+        raise ValueError("Expected a finite nonnegative penalty")
     k = predictions.shape[1]
     uniform = np.full(k, 1 / k)
     if classification:
@@ -25,7 +27,7 @@ def fit_weights(predictions, y, classification, center, scale):
             if classification
             else np.mean((pooled - y) ** 2)
         )
-        return loss + 0.05 * np.sum((weights - uniform) ** 2)
+        return loss + penalty * np.sum((weights - uniform) ** 2)
 
     fit = minimize(
         objective,
@@ -68,7 +70,7 @@ def split_validation(dataset, split_seed=2025):
     }
 
 
-def calibrated_weights(task, calibration):
+def calibrated_weights(task, calibration, penalty=0.05):
     """Handle official binary probabilities, multiclass probabilities and raw labels."""
     y = task.labels["cal"]
     if task.is_regression:
@@ -76,12 +78,12 @@ def calibrated_weights(task, calibration):
         if scale <= 0:
             raise ValueError("Training targets must have positive variance")
         predictions = (calibration[:, :, None].astype(float) - center) / scale
-        weights = fit_weights(predictions, y.astype(float), False, center, scale)
+        weights = fit_weights(predictions, y.astype(float), False, center, scale, penalty)
     else:
         predictions = (
             np.stack([1 - calibration, calibration], axis=-1) if task.is_binclass else calibration
         )
-        weights = fit_weights(predictions, y.astype(int), True, 0, 1)
+        weights = fit_weights(predictions, y.astype(int), True, 0, 1, penalty)
     if not (np.isfinite(weights).all() and np.min(weights) >= 0 and np.isclose(weights.sum(), 1)):
         raise ValueError("Invalid fitted weights")
     return weights
