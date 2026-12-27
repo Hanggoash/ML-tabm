@@ -1,0 +1,74 @@
+{
+    "function": "src.model_train.main",
+    "gpus": [
+        "NVIDIA GeForce RTX 4090"
+    ],
+    "config": {
+        "seed": 3,
+        "batch_size": 512,
+        "patience": 16,
+        "n_epochs": -1,
+        "gradient_clipping_norm": 1.0,
+        "amp": true,
+        "eval_batch_size": 1024,
+        "parameter_statistics": false,
+        "head_selection": false,
+        "data": {
+            "cache": true,
+            "path": "data/diamond",
+            "num_policy": "noisy-quantile",
+            "cat_policy": "ordinal"
+        },
+        "optimizer": {
+            "type": "AdamW",
+            "lr": 0.003,
+            "weight_decay": 0.09942925564959365
+        },
+        "model": {
+            "arch_type": "tabm-packed",
+            "k": 16,
+            "share_training_batches": false,
+            "backbone": {
+                "type": "MLP",
+                "n_blocks": 3,
+                "d_block": 512,
+                "dropout": 0.1
+            }
+        }
+    },
+    "n_parameters": 8634384,
+    "prediction_type": "labels",
+    "epoch_size": 68,
+    "best_step": 2448,
+    "metrics": {
+        "val": {
+            "rmse": 0.136107926303746,
+            "mae": 0.07214890420436859,
+            "r2": 0.9819039365126039,
+            "score": -0.136107926303746
+        },
+        "test": {
+            "rmse": 0.13795104526659197,
+            "mae": 0.07128770649433136,
+            "r2": 0.9808930906346086,
+            "score": -0.13795104526659197
+        }
+    },
+    "time": "0:01:30.037324",
+    "chunk_size": null,
+    "eval_batch_size": 1024,
+    "capacity_profile": {
+        "gpu": "GPU-4a901371-fbaa-44e2-4a8a-a7d80da7be8d",
+        "gpu_name": "NVIDIA GeForce RTX 4090",
+        "epochs": 52,
+        "steps": 3536,
+        "n_parameters": 8634384,
+        "train_loop_wall_seconds": 90.03739184141159,
+        "summed_epoch_train_seconds": 73.38675007224083,
+        "timing_scope": "observed concurrent execution; excludes final export; not standalone speed",
+        "training_peak_allocated_bytes": 280480768,
+        "training_peak_reserved_bytes": 375390208,
+        "validation_peak_allocated_bytes": 280540672,
+        "validation_peak_reserved_bytes": 375390208
+    }
+}

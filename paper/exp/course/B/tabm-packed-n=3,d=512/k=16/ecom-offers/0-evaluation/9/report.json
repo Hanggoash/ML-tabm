@@ -1,0 +1,121 @@
+{
+    "function": "src.model_train.main",
+    "gpus": [
+        "NVIDIA GeForce RTX 4090"
+    ],
+    "config": {
+        "seed": 9,
+        "batch_size": 1024,
+        "patience": 16,
+        "n_epochs": -1,
+        "gradient_clipping_norm": 1.0,
+        "amp": true,
+        "eval_batch_size": 1024,
+        "parameter_statistics": false,
+        "head_selection": false,
+        "data": {
+            "cache": true,
+            "path": "data/ecom-offers",
+            "num_policy": "noisy-quantile"
+        },
+        "optimizer": {
+            "type": "AdamW",
+            "lr": 0.0001,
+            "weight_decay": 0.0
+        },
+        "model": {
+            "arch_type": "tabm-packed",
+            "k": 16,
+            "share_training_batches": false,
+            "backbone": {
+                "type": "MLP",
+                "n_blocks": 3,
+                "d_block": 512,
+                "dropout": 0.1
+            }
+        }
+    },
+    "n_parameters": 9379872,
+    "prediction_type": "probs",
+    "epoch_size": 107,
+    "best_step": 214,
+    "metrics": {
+        "val": {
+            "0": {
+                "precision": 0.6825819098291795,
+                "recall": 0.9424539244748035,
+                "f1-score": 0.7917388479861412,
+                "support": 15518.0
+            },
+            "1": {
+                "precision": 0.6850088183421517,
+                "recall": 0.22212055358572572,
+                "f1-score": 0.3354638106754189,
+                "support": 8743.0
+            },
+            "accuracy": 0.6828655043073245,
+            "macro avg": {
+                "precision": 0.6837953640856655,
+                "recall": 0.5822872390302646,
+                "f1-score": 0.5636013293307801,
+                "support": 24261.0
+            },
+            "weighted avg": {
+                "precision": 0.683456501195113,
+                "recall": 0.6828655043073245,
+                "f1-score": 0.6273098198666225,
+                "support": 24261.0
+            },
+            "cross-entropy": 0.7124661519768094,
+            "roc-auc": 0.6343725616620927,
+            "score": 0.6343725616620927
+        },
+        "test": {
+            "0": {
+                "precision": 0.6614541350959213,
+                "recall": 0.9698617184729937,
+                "f1-score": 0.786505007907222,
+                "support": 16922.0
+            },
+            "1": {
+                "precision": 0.689592209373098,
+                "recall": 0.11885030945137942,
+                "f1-score": 0.20275590551181102,
+                "support": 9533.0
+            },
+            "accuracy": 0.6632016632016632,
+            "macro avg": {
+                "precision": 0.6755231722345096,
+                "recall": 0.5443560139621866,
+                "f1-score": 0.4946304567095165,
+                "support": 26455.0
+            },
+            "weighted avg": {
+                "precision": 0.6715936271422008,
+                "recall": 0.6632016632016632,
+                "f1-score": 0.5761523262540202,
+                "support": 26455.0
+            },
+            "cross-entropy": 0.8061004380084532,
+            "roc-auc": 0.596085329305961,
+            "score": 0.596085329305961
+        }
+    },
+    "time": "0:01:32.118934",
+    "chunk_size": null,
+    "eval_batch_size": 1024,
+    "capacity_profile": {
+        "gpu": "GPU-4a901371-fbaa-44e2-4a8a-a7d80da7be8d",
+        "gpu_name": "NVIDIA GeForce RTX 4090",
+        "epochs": 18,
+        "steps": 1926,
+        "n_parameters": 9379872,
+        "train_loop_wall_seconds": 92.11895700544119,
+        "summed_epoch_train_seconds": 81.65553716942668,
+        "timing_scope": "observed concurrent execution; excludes final export; not standalone speed",
+        "training_peak_allocated_bytes": 486962688,
+        "training_peak_reserved_bytes": 622854144,
+        "validation_peak_allocated_bytes": 402104320,
+        "validation_peak_reserved_bytes": 622854144
+    }
+}

@@ -1,0 +1,122 @@
+{
+    "function": "src.model_train.main",
+    "gpus": [
+        "NVIDIA GeForce RTX 4090"
+    ],
+    "config": {
+        "seed": 10,
+        "batch_size": 256,
+        "patience": 16,
+        "n_epochs": -1,
+        "gradient_clipping_norm": 1.0,
+        "amp": true,
+        "eval_batch_size": 1024,
+        "parameter_statistics": false,
+        "head_selection": false,
+        "data": {
+            "cache": true,
+            "path": "data/adult",
+            "num_policy": "noisy-quantile",
+            "cat_policy": "ordinal"
+        },
+        "optimizer": {
+            "type": "AdamW",
+            "lr": 0.0003,
+            "weight_decay": 0.0
+        },
+        "model": {
+            "arch_type": "tabm-packed",
+            "k": 8,
+            "share_training_batches": false,
+            "backbone": {
+                "type": "MLP",
+                "n_blocks": 3,
+                "d_block": 512,
+                "dropout": 0.1
+            }
+        }
+    },
+    "n_parameters": 4657168,
+    "prediction_type": "probs",
+    "epoch_size": 102,
+    "best_step": 1020,
+    "metrics": {
+        "val": {
+            "0": {
+                "precision": 0.8940553266627428,
+                "recall": 0.9215369059656219,
+                "f1-score": 0.9075881298546107,
+                "support": 4945.0
+            },
+            "1": {
+                "precision": 0.7259887005649718,
+                "recall": 0.6556122448979592,
+                "f1-score": 0.6890080428954424,
+                "support": 1568.0
+            },
+            "accuracy": 0.8575157377552587,
+            "macro avg": {
+                "precision": 0.8100220136138573,
+                "recall": 0.7885745754317905,
+                "f1-score": 0.7982980863750265,
+                "support": 6513.0
+            },
+            "weighted avg": {
+                "precision": 0.8535934090024779,
+                "recall": 0.8575157377552587,
+                "f1-score": 0.8549651333319673,
+                "support": 6513.0
+            },
+            "cross-entropy": 0.3105231020032893,
+            "roc-auc": 0.9133263087843834,
+            "score": 0.8575157377552587
+        },
+        "test": {
+            "0": {
+                "precision": 0.8923927431285525,
+                "recall": 0.9216726980297547,
+                "f1-score": 0.9067964237677032,
+                "support": 12435.0
+            },
+            "1": {
+                "precision": 0.716695753344968,
+                "recall": 0.640665626625065,
+                "f1-score": 0.6765513454146074,
+                "support": 3846.0
+            },
+            "accuracy": 0.8552914440144954,
+            "macro avg": {
+                "precision": 0.8045442482367603,
+                "recall": 0.7811691623274098,
+                "f1-score": 0.7916738845911553,
+                "support": 16281.0
+            },
+            "weighted avg": {
+                "precision": 0.8508884975227748,
+                "recall": 0.8552914440144954,
+                "f1-score": 0.8524064863347443,
+                "support": 16281.0
+            },
+            "cross-entropy": 0.3130432784370337,
+            "roc-auc": 0.9094705887149842,
+            "score": 0.8552914440144954
+        }
+    },
+    "time": "0:00:32.669202",
+    "chunk_size": null,
+    "eval_batch_size": 1024,
+    "capacity_profile": {
+        "gpu": "GPU-4a901371-fbaa-44e2-4a8a-a7d80da7be8d",
+        "gpu_name": "NVIDIA GeForce RTX 4090",
+        "epochs": 26,
+        "steps": 2652,
+        "n_parameters": 4657168,
+        "train_loop_wall_seconds": 32.669319827109575,
+        "summed_epoch_train_seconds": 22.259189195930958,
+        "timing_scope": "observed concurrent execution; excludes final export; not standalone speed",
+        "training_peak_allocated_bytes": 159800832,
+        "training_peak_reserved_bytes": 197132288,
+        "validation_peak_allocated_bytes": 159800832,
+        "validation_peak_reserved_bytes": 197132288
+    }
+}
