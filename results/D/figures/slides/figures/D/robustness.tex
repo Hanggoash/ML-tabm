@@ -1,0 +1,64 @@
+% 数据来源：results/D/common9_15seeds/{pairs,comparison,overall}.csv。
+% 先按种子比较同一检查点，再用组内判据比较各任务的均值与样本标准差。
+\figfont\songti\color{navy}
+{\centering\small\kaishu
+\resDTasks{} 个任务，每项 \resDSeeds{} 个种子，共 \resDRuns{} 组配对。\quad
+\textcolor{Dblue}{\textbf{\resDPositive} 组改善}\quad
+\textcolor{Rand!80!black}{\textbf{\resDNegative} 组下降}\quad \resDTied{} 组持平\par}
+\vspace{1.6mm}
+\begin{columns}[T,totalwidth=140mm]
+\begin{column}{75mm}
+{\centering\fontsize{9}{11}\selectfont (a) 各任务逐种子的加权结果\par}
+\vspace{0.6mm}
+{\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\fontsize{7.4}{9}\selectfont,every node/.style={inner sep=0pt}]
+\foreach \ds/\wins/\signs [count=\r from 0] in \resDPairs {
+  \node[anchor=east] at (21,-3.19*\r) {\ds};
+  \foreach \sign [count=\j from 0] in \signs {
+    \begin{scope}[shift={(24+2.84*\j,-3.19*\r)}]
+    \ifnum\sign=1 \fill[Dblue] (0,0) circle[radius=1mm];\else
+    \ifnum\sign=0 \draw[black!60,line width=.75pt] (-.9,0)--(.9,0);\else
+    \fill[Rand] (-.86,-.86) rectangle (.86,.86);\fi\fi
+    \end{scope}}
+  \node[anchor=east] at (73,-3.19*\r) {\wins/\resDSeeds};}
+\node[anchor=east] at (21,3.8) {训练种子};
+\node at (69.7,3.8) {改善};
+\foreach \j in {0,2,4,6,8,10,12,14} \node at (24+2.84*\j,3.8) {\j};
+\draw[navy!35] (1,1.9) -- (74,1.9);
+\end{tikzpicture}\par}
+\end{column}
+\begin{column}{60mm}
+{\centering\fontsize{9}{11}\selectfont (b) sberbank-housing 的 RMSE 降幅\par}
+\vspace{0.6mm}
+{\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\fontsize{7.6}{9}\selectfont,every node/.style={inner sep=0pt}]
+\fill[band] (34,-10.2) rectangle (48,18.8);
+\foreach \n/\lab in {-7/-0.001,0/0,7/0.001,14/0.002} {
+  \node[anchor=east] at (-1,\n) {$\lab$};
+  \draw[Dblue!28,densely dashed,line width=.35pt] (0,\n) -- (48,\n);}
+\foreach \x/\val/\c/\lab in {8/\resDSberbankEarly/Dblue/{前 \resDShort{} 个},24/-\resDSberbankLate/Rand/{后 \resDSberbankLateCount{} 个},41/\resDSberbankGain/Dblue/{全部 \resDSeeds{} 个}}{
+  \fill[\c] (\x-4,0) rectangle (\x+4,7000*\val);
+  \node at (\x,-12.2) {\lab};}
+\draw[navy,line width=.55pt] (0,18.4) -- (0,-9.6) (0,0) -- (48,0);
+\node at (8,17.8) {$+\resDSberbankEarly$};
+\node[fill=white,inner sep=.4pt] at (24,-7.3) {$-\resDSberbankLate$};
+\node at (41,4.4) {$+\resDSberbankGain$};
+\end{tikzpicture}\par}
+\end{column}
+\end{columns}
+\vspace{0.7mm}
+{\centering\fontsize{8.2}{10}\selectfont
+\textcolor{Dblue}{$\bullet$} 改善\quad \textcolor{Rand}{$\blacksquare$} 下降\quad $-$ 持平\qquad
+RMSE 降幅为等权减加权，负值表示误差上升。\par}
+\vspace{1.4mm}
+{\centering\fontsize{8.4}{10}\selectfont\setlength{\tabcolsep}{0pt}\renewcommand{\arraystretch}{1}
+\setlength{\aboverulesep}{0.2ex}\setlength{\belowrulesep}{0.4ex}
+\begin{tabular*}{130mm}{@{\extracolsep{\fill}}lccc@{}}
+\toprule
+(c) 相对 MLP 的平均提升 & 原始 TabM（完整验证集早停） & 配对等权 & 训练后加权\\
+\midrule
+\resDTasks{} 个任务，回归用 $R^2$ & \resDTabm & \resDTabmUniform & \resDTabmWeighted\\
+\bottomrule
+\end{tabular*}\par}
+\vspace{1.0mm}
+{\centering\fontsize{9.4}{11}\selectfont\kaishu 加权比配对等权多提升 \resDDiff{} 个百分点，按论文判据，\resDTasks{} 个任务均无明显差异。\par}
