@@ -137,32 +137,41 @@ def main() -> None:
 
     # ③ TabM、TabM_packed、MLP×k
     rows = load('ensemble_comparison')
-    fig, axes = plt.subplots(1, 2, figsize=(7.6, 3), sharey=True)
-    fig.subplots_adjust(wspace=0.08)
-    for ax, title, skip in [(axes[0], '(a) 9 个数据集', None),
-                            (axes[1], '(b) 去掉 sberbank-housing', 'sberbank-housing')]:  # fmt: skip
+    fig, axes = plt.subplots(2, 2, figsize=(7.6, 5.4), sharex=True, sharey=True)
+    fig.subplots_adjust(wspace=0.08, hspace=0.2)
+    panels = [('(a) 官方配置', 'official', None), ('(b) 同一网络（3 层 × 512）', 'n=3,d=512', None),
+              ('(c) 官方配置，去掉 sberbank-housing', 'official', 'sberbank-housing'),
+              ('(d) 同一网络，去掉 sberbank-housing', 'n=3,d=512', 'sberbank-housing')]  # fmt: skip
+    for ax, (title, network, skip) in zip(axes.flat, panels):
         for model in ('tabm', 'tabm-packed', 'mlp-ensemble'):
             label, color, marker = MODEL_STYLE[model]
-            ks = [k for k in KS if any(r['model'] == model and int(r['k']) == k for r in rows)]
-            y = [statistics.mean(float(r['improvement_pct']) for r in rows
-                                 if r['model'] == model and int(r['k']) == k and r['dataset'] != skip)
+            mine = [r for r in rows if (r['network'], r['model']) == (network, model)]
+            ks = [k for k in KS if any(int(r['k']) == k for r in mine)]
+            y = [statistics.mean(float(r['improvement_pct']) for r in mine
+                                 if int(r['k']) == k and r['dataset'] != skip)
                  for k in ks]  # fmt: skip
             ax.plot(ks, y, color=color, marker=marker, ms=7, mec='white', mew=0.7, label=label)
         baseline(ax)
         k_axis(ax, KS[:6])
         ax.set_title(title, loc='left')
-    axes[0].set_ylabel('相对 MLP 的平均提升（%）')
-    axes[1].legend(loc='upper left', fontsize=8)
+    for ax in axes[0]:
+        ax.set_xlabel('')
+    fig.supylabel('相对 MLP 的平均提升（%）', fontsize=9, x=0.055)
+    axes[1, 0].legend(loc='upper left', fontsize=8)
     save(fig, 'shared_vs_independent')
 
     # ④ 开销随 k 的变化，3 层 × 512，相对 k=1；粗线为 9 个数据集的几何平均
-    cost = {(r['dataset'], int(r['k'])): r for r in load('timing') if r['model'] == 'tabm'}
+    cost = {}
+    for r in load('timing'):
+        if (r['network'], r['model']) == ('n=3,d=512', 'tabm'):
+            cost.setdefault((r['dataset'], int(r['k'])), []).append(r)
     fig, axes = plt.subplots(2, 2, figsize=(7.6, 5.2), sharex=True)
     fig.subplots_adjust(wspace=0.2, hspace=0.24)
-    panels = [('train_ms_per_step', '(a) 每步训练时间'), ('time_s', '(b) 完整训练时间（仅种子 0）'),
+    panels = [('train_ms_per_step', '(a) 每步训练时间'), ('time_s', '(b) 完整训练时间'),
               ('peak_allocated_mib', '(c) 训练显存峰值'), ('n_parameters', '(d) 参数量')]  # fmt: skip
     for ax, (column, title) in zip(axes.flat, panels):
-        ratio = {ds: [float(cost[ds, k][column]) / float(cost[ds, 1][column]) for k in KS] for ds in COMMON_9}
+        value = {key: statistics.mean(float(r[column]) for r in runs) for key, runs in cost.items()}  # 3 个种子平均
+        ratio = {ds: [value[ds, k] / value[ds, 1] for k in KS] for ds in COMMON_9}
         for i, y in enumerate(ratio.values()):
             ax.plot(KS, y, color='#c4c4c4', lw=1, zorder=2, label='各数据集' if i == 0 else None)
         mean = [statistics.geometric_mean(y[i] for y in ratio.values()) for i in range(len(KS))]

@@ -27,6 +27,7 @@ VARIANTS = {
 }
 DATASETS = ','.join(COMMON_9)
 SEEDS = 15  # 种子 0–14，MLP 对照组相同
+SAME = 'n=3,d=512'  # ③④ 中三种方法统一使用的网络
 
 
 def k_sweep(args) -> tuple[list[dict], list[dict]]:
@@ -54,40 +55,51 @@ def k_sweep(args) -> tuple[list[dict], list[dict]]:
 
 
 def ensembles(args) -> list[dict]:
-    """③ TabM、TabM_packed 各 15 个种子；MLP×k 用 32 个种子的全部不重叠分组。"""
-    todo = [('tabm', 'tabm-official-k', k, SEEDS) for k in (4, 8, 16, 32)]
-    todo += [('tabm-packed', 'tabm-packed-k', k, SEEDS) for k in (4, 8, 16, 32)]
-    todo += [('mlp-ensemble', 'mlp-ensemble', k, 32 // k) for k in (1, 2, 4, 8, 16, 32)]
+    """③ TabM、TabM_packed 各 15 个种子；MLP×k 用 96 个种子的全部不重叠分组。
+
+    network 为 official 时三种方法各用官方配置，为 n=3,d=512 时都用这一网络。
+    """
+    folders = {
+        'official': ('tabm-official-k', 'tabm-packed-k', 'mlp-ensemble'),
+        SAME: (f'k-sweep/{SAME}', f'tabm-packed-{SAME}', f'mlp-ensemble-{SAME}'),
+    }
+    todo = []
+    for network, (tabm, packed, mlp) in folders.items():
+        todo += [(network, 'tabm', tabm, k, SEEDS) for k in (4, 8, 16, 32)]
+        todo += [(network, 'tabm-packed', packed, k, SEEDS) for k in (4, 8, 16, 32)]
+        todo += [(network, 'mlp-ensemble', mlp, k, 96 // k) for k in (1, 2, 4, 8, 16, 32)]
     base = load_model(f'mlp={args.mlp}', SEEDS)[1]
     rows = []
-    for model, folder, k, count in todo:
+    for network, model, folder, k, count in todo:
         _, runs, _ = load_model(f'{model}={args.exp / folder / f"k={k}"}', count)
         for ds in COMMON_9:
             a, b = runs[ds], base[ds]
             assert len(a) == count and len(b) == SEEDS
             mean, std = mean_std([r.test for r in a])
             rows.append({
-                'model': model, 'k': k, 'dataset': ds, 'metric': a[0].metric, 'n_runs': count,
-                'test_mean': mean, 'test_std': std if count > 1 else '',
+                'network': network, 'model': model, 'k': k, 'dataset': ds, 'metric': a[0].metric,
+                'n_runs': count, 'test_mean': mean, 'test_std': std,
                 'improvement_pct': relative_improvement(a, b),
-                # 只有 1 组时没有标准差，不判胜负。
-                'strict_win': int(strictly_better(a, b)) if count > 1 else '',
-                'strict_loss': int(strictly_better(b, a)) if count > 1 else '',
+                'strict_win': int(strictly_better(a, b)),
+                'strict_loss': int(strictly_better(b, a)),
             })  # fmt: skip
     return rows
 
 
 def timing(args) -> list[dict]:
-    """④ 独占显卡的完整训练，每组只跑种子 0。每步时间只含训练，完整时间还含每轮验证。"""
+    """④ 独占显卡的完整训练，MLP 测 32 个种子，其余测 3 个。每步时间只含训练，完整时间还含每轮验证。"""
     rows = []
-    folders = {'k-sweep': 'tabm', 'tabm-official-k': 'tabm-official', 'tabm-packed-k': 'tabm-packed',
-               'mlp-32seeds': 'mlp'}  # fmt: skip
+    folders = {
+        'k-sweep': (SAME, 'tabm'), f'tabm-packed-{SAME}': (SAME, 'tabm-packed'), f'mlp-{SAME}': (SAME, 'mlp'),
+        'tabm-official-k': ('official', 'tabm'), 'tabm-packed-k': ('official', 'tabm-packed'),
+        'mlp-32seeds': ('official', 'mlp'),
+    }  # fmt: skip
     for path in (args.exp / 'timing').rglob('report.json'):
         r = json.loads(path.read_text())
         p, model = r['capacity_profile'], r['config']['model']
         h, m, s = re.fullmatch(r'(\d+):(\d+):([\d.]+)', r['time']).groups()
         rows.append({
-            'model': folders[path.relative_to(args.exp / 'timing').parts[0]],
+            **dict(zip(('network', 'model'), folders[path.relative_to(args.exp / 'timing').parts[0]])),
             'dataset': r['config']['data']['path'].split('/')[-1],
             'n': model['backbone']['n_blocks'], 'd': model['backbone']['d_block'], 'k': model.get('k') or 1,
             'lr': r['config']['optimizer']['lr'], 'seed': r['config']['seed'],
@@ -99,7 +111,7 @@ def timing(args) -> list[dict]:
             'gpu': ';'.join(r['gpus']),
         })  # fmt: skip
     order = list(folders.values())
-    return sorted(rows, key=lambda r: (order.index(r['model']), COMMON_9.index(r['dataset']), r['k']))
+    return sorted(rows, key=lambda r: (order.index((r['network'], r['model'])), COMMON_9.index(r['dataset']), r['k'], r['seed']))
 
 
 def main() -> None:
@@ -120,10 +132,11 @@ def main() -> None:
                        ('ensemble_comparison', third), ('mlp_baseline', mlp), ('timing', timing(args))]:  # fmt: skip
         write_csv(args.out / f'{name}.csv', data)
         print(f'已写入 {name}.csv：{len(data)} 行')
-    for model in ('tabm', 'tabm-packed', 'mlp-ensemble'):
-        for k in (4, 8, 16, 32):
-            x = [r['improvement_pct'] for r in third if (r['model'], r['k']) == (model, k)]
-            print(f'{model:13s} k={k:<3d} {statistics.mean(x):+.2f}%')
+    for network in ('official', SAME):
+        for model in ('tabm', 'tabm-packed', 'mlp-ensemble'):
+            for k in (4, 8, 16, 32):
+                x = [r['improvement_pct'] for r in third if (r['network'], r['model'], r['k']) == (network, model, k)]
+                print(f'{network:9s} {model:13s} k={k:<3d} {statistics.mean(x):+.2f}%')
 
 
 if __name__ == '__main__':
